@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameFont</title>
+<meta name="description" content="A font that plays snake, sokoban, tetris, wordle and the dinosaur game as you type.">
+<style>
+  @font-face { font-family: "GameFont"; src: url("dist/GameFont.woff2") format("woff2"); }
+  :root { color-scheme: light dark; --bg: #f3f5ee; --fg: #1b261f; --dim: #5d6b61; --line: #c9d1c4; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e1511; --fg: #dfe9e0; --dim: #8b9a8f; --line: #2b3a31; }
+  }
+  body { margin: 0 auto; padding: 32px 20px; max-width: 860px; background: var(--bg); color: var(--fg);
+         font: 16px/1.5 system-ui, sans-serif; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  p { margin: 0 0 20px; color: var(--dim); }
+  kbd { font: 13px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--fg); }
+  textarea { box-sizing: border-box; width: 100%; background: transparent; color: inherit;
+             border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  textarea:focus { outline: 2px solid #4aa956; outline-offset: 1px; }
+  #game { font-family: "GameFont"; font-size: clamp(60px, 11vw, 96px); line-height: normal; height: 5em; resize: vertical; }
+  button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line);
+           border-radius: 6px; padding: 4px 14px; cursor: pointer; }
+  button:hover, button:focus-visible { border-color: #4aa956; }
+  #start { margin-bottom: 12px; }
+  #links { margin-top: 20px; }
+  a { color: inherit; }
+  #hint { margin-bottom: 12px; min-height: 1.5em; }
+  #start label { display: inline; margin: 0 0 0 12px; }
+  #start label[hidden] { display: none; }
+  label { display: block; margin: 20px 0 6px; color: var(--dim); }
+  #raw { font: 14px/1.5 ui-monospace, monospace; height: 6em; }
+</style>
+<h1>GameFont</h1>
+<p>A font with games in it. Type a game's name to play. Backspace undoes a move.
+  To switch games, clear the box or press Enter first.</p>
+<div id="start"><button type="button">snake</button> <button type="button">sokoban</button>
+  <button type="button">tetris</button> <button type="button">wordle</button> <button type="button">dino</button>
+  <label id="realtime" hidden><input type="checkbox" id="clock" checked> Realtime</label></div>
+<p id="hint"></p>
+<textarea id="game" aria-label="Game" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus></textarea>
+<label for="raw">The same text in an ordinary font</label>
+<textarea id="raw" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<p id="links"><a href="dist/GameFont.ttf" download>Download the font</a> · <a href="https://github.com/gkurt/gamefont">Source on GitHub</a></p>
+<script>
+  // The games are entirely in the font. This only edits text: it mirrors it into the
+  // second box, lets some other keys type letters, and types "." as a clock.
+  const el = (id) => document.getElementById(id);
+  const game = el("game"), raw = el("raw");
+  const wasd = { ArrowUp: "w", ArrowLeft: "a", ArrowDown: "s", ArrowRight: "d" };
+  // keys: extra keys and what they type. ms: how often "." is typed, given the moves so far.
+  // keyResets: a key press starts the wait again, so there are never two steps at once.
+  const GAMES = {
+    snake: { hint: "WASD or arrows to turn, R to restart. Starts on your first move.",
+      keys: wasd, ms: () => 160, keyResets: true },
+    sokoban: { hint: "Push every box onto a marked cell. WASD or arrows to move, R to restart, N for the next level, 1–8 to pick one.",
+      keys: wasd },
+    tetris: { hint: "A and D or arrows to move, W or up to rotate, S to move down, X or Space to drop, R to restart. Starts on your first move.",
+      keys: { ...wasd, " ": "x" }, ms: () => 500 },
+    wordle: { hint: "Type five-letter guesses. Green is the right place, yellow is elsewhere in the word. Type a number from 0 to 99 for another puzzle.",
+      keys: {} },
+    dino: { hint: "W, up or Space to jump, S or down to duck, R to restart. Starts on your first jump and slowly speeds up.",
+      keys: { ArrowUp: "w", ArrowDown: "s", " ": "w" }, ms: (moves) => Math.max(65, 110 - moves / 15),
+      keyResets: true, noRepeat: true },
+  };
+  // The last game in the text: its name and what was typed after it. Every letter after
+  // "wordle" is a guess, even if it spells another game.
+  const current = () => {
+    const last = [...game.value.matchAll(/wordle[a-z0-9]*|snake|sokoban|tetris|dinosaur|dino/gi)].pop();
+    if (!last) return null;
+    const word = /^(wordle|dinosaur)/i.exec(last[0])?.[0] ?? last[0];
+    const name = word.toLowerCase().replace("saur", "");
+    return { ...GAMES[name], text: game.value.slice(last.index), typed: game.value.slice(last.index + word.length) };
+  };
+  const MOVES = /^[wasdxr.\u2190-\u2193]*$/i;
+  const ruler = document.createElement("canvas").getContext("2d");
+  // A finished game is 3.95 em wide instead of 3.9; that is all the page knows about it.
+  const isOver = (text) => {
+    ruler.font = '100px "GameFont"';
+    return ruler.measureText(text).width > 392;
+  };
+  let timer = 0;
+  const tick = () => {
+    timer = 0;
+    const end = game.value.length, now = current();
+    if (!now?.ms || !el("clock").checked || document.activeElement !== game || game.selectionStart !== end
+        || !MOVES.test(now.typed) || !/[^.]/.test(now.typed.split(/r/i).pop()) || isOver(now.text)) return;
+    game.setRangeText(".", end, end, "end");
+    changed(game, raw);
+  };
+  // Stops when tick() has nothing to do; the next change to the text starts it again.
+  const wind = () => {
+    const now = current();
+    if (timer && now?.ms && !now.keyResets) return;
+    clearTimeout(timer);
+    timer = now?.ms ? setTimeout(tick, now.ms(now.typed.split(/r/i).pop().length)) : 0;
+  };
+  const changed = (from, to) => {
+    to.value = from.value;
+    to.scrollTop = to.scrollHeight;
+    const now = current();
+    el("realtime").hidden = !now?.ms;
+    el("hint").textContent = now?.hint ?? "Type snake, sokoban, tetris, wordle or dino, or press a button.";
+    wind();
+  };
+  game.addEventListener("input", () => changed(game, raw));
+  raw.addEventListener("input", () => changed(raw, game));
+  game.addEventListener("focus", wind);
+  game.addEventListener("keydown", (e) => {
+    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    const now = current();
+    if (!now || !MOVES.test(now.typed)) return;
+    // A held key would make the runner run faster.
+    if (now.noRepeat && e.repeat && el("clock").checked && e.key !== "Backspace") return e.preventDefault();
+    const key = now.keys[e.key];
+    if (!key) return;
+    e.preventDefault();
+    game.setRangeText(key, game.selectionStart, game.selectionEnd, "end");
+    changed(game, raw);
+  });
+  el("clock").addEventListener("change", () => game.focus());
+  el("start").addEventListener("click", (e) => {
+    if (e.target.tagName !== "BUTTON") return;
+    const name = e.target.textContent;
+    game.value = name === "wordle" ? name + Math.floor(Math.random() * 100) : name;
+    changed(game, raw);
+    game.focus();
+    game.setSelectionRange(game.value.length, game.value.length);
+  });
+  changed(game, raw);
+  game.setSelectionRange(game.value.length, game.value.length);
+</script>
+</html>
