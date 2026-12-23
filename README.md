@@ -59,3 +59,7 @@ Every push to `main` builds, tests and deploys the site.
 
 The letters follow the classic 5x7 LCD font, in the form found in Adafruit GFX. This is a fan
 project, not connected to the owners of Tetris, Wordle or the Chrome dinosaur game.
+
+## License
+
+[MIT](LICENSE)
