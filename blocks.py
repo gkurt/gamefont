@@ -1,6 +1,6 @@
-"""Tetris rules, shared by the font generator and the tests."""
+"""Rules of the falling blocks game, shared by the font generator and the tests."""
 W, H, HALF = 10, 20, 5
-WORDS = ("tetris", "Tetris", "TETRIS")
+WORDS = ("blocks", "Blocks", "BLOCKS")
 KEYS = {"L": "aA\u2190", "R": "dD\u2192", "W": "wW\u2191", "S": "sS\u2193.", "X": "xX"}
 MAX_LINES = 99
 TYPES = "IOTSZJL"
@@ -70,7 +70,7 @@ def draw_next(queue, a, b):
     return left & ~(1 << i), TYPES[i]
 
 
-class Tetris:
+class Blocks:
     def __init__(self):
         self.rows = [0] * H           # bit c set: column c is filled
         self.lines, self.queue, self.over = 0, START_QUEUE, False

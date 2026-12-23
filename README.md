@@ -11,17 +11,17 @@ Type a game's name, then keep typing:
 | --- | --- |
 | `snake` | `w` `a` `s` `d` turn, `.` goes straight on, `r` restarts. 40 foods wins |
 | `sokoban` | `w` `a` `s` `d` move, `r` restarts, `n` is the next level, `1` to `8` pick one |
-| `tetris` | `a` `d` move, `w` rotates, `s` or `.` moves down, `x` drops, `r` restarts |
-| `wordle` | letters are guesses, a number from 0 to 99 picks a puzzle |
+| `blocks` | falling pieces: `a` `d` move, `w` rotates, `s` or `.` moves down, `x` drops, `r` restarts |
+| `guess` | find the five-letter word: letters are guesses, a number from 0 to 99 picks a puzzle |
 | `dino` (or `dinosaur`) | `w` jumps, `s` ducks, `.` runs on, `r` restarts |
 
 Typed arrows (`↑` `←` `↓` `→`) work in place of `w` `a` `s` `d`. Backspace undoes a move.
 Anything else ends the game, and normal text follows.
 
 The text is the save file: the same letters always give the same game. What looks random
-(food, tetris pieces, the runner's track) depends on how you have played so far.
+(food, falling pieces, the runner's track) depends on how you have played so far.
 
-A font has no clock, so snake, tetris and dino are realtime only where something types a
+A font has no clock, so snake, blocks and dino are realtime only where something types a
 `.` at a steady pace. The demo page does that with a timer. When one of them is over it is
 slightly wider (3950 units instead of 3900), which is how the page knows to stop.
 
@@ -30,7 +30,7 @@ slightly wider (3950 units instead of 3900), which is how the page knows to stop
 - `index.html`: demo page; loads the font from `dist/`
 - `build.py`: generator, with the snake rules in `features()` in the order they run
 - `*_font.py`: the rules and drawing for the other games; `chains.py`: helpers for writing rules
-- `game.py` (snake), `sokoban.py`, `tetris.py`, `wordle.py`, `dino.py`: the games' settings and plain Python logic
+- `game.py` (snake), `sokoban.py`, `blocks.py`, `guess.py`, `dino.py`: the games' settings and plain Python logic
 - `levels.txt`: sokoban levels. Edit by hand (up to 9x7 and 4 boxes; keys only reach level 9), or
   regenerate with `make_levels.py`
 - `test_font.py`: plays every game through HarfBuzz and compares it with the Python versions.
@@ -57,8 +57,7 @@ Every push to `main` builds, tests and deploys the site.
 
 ## Credits
 
-The letters follow the classic 5x7 LCD font, in the form found in Adafruit GFX. This is a fan
-project, not connected to the owners of Tetris, Wordle or the Chrome dinosaur game.
+The letters follow the classic 5x7 LCD font, in the form found in Adafruit GFX.
 
 ## License
 

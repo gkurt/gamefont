@@ -1,6 +1,6 @@
-"""Wordle rules and answers, shared by the font generator and the tests."""
+"""Rules and answers of the word guessing game, shared by the font generator and the tests."""
 ROWS, COLS = 6, 5
-WORDS = ("wordle", "Wordle", "WORDLE")
+WORDS = ("guess", "Guess", "GUESS")
 ANSWERS = """
 crane light house plant brave storm piano grape sugar tiger
 smile bread ocean chair knife lemon music night olive queen
@@ -27,7 +27,7 @@ def grade(guess, answer):
     return "".join(out)
 
 
-class Wordle:
+class Guess:
     def __init__(self, number=0):
         self.number, self.letters = number, ""
 

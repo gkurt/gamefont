@@ -1,4 +1,4 @@
-"""The wordle part of the font.
+"""The guess part of the font.
 
 Tokens, all marks so that rules can pick out just the ones they need:
 
@@ -13,7 +13,7 @@ from itertools import combinations
 from string import ascii_lowercase as AZ
 
 from chains import IGNORE_BASES
-from wordle import ANSWERS, COLS, ROWS, WORDS
+from guess import ANSWERS, COLS, ROWS, WORDS
 
 STATES = "g0123py"
 
@@ -57,53 +57,57 @@ def features(out, lookup):
     letters = [ch for a in AZ for ch in (a, a.upper())]
     after = group(NUMBERS + RAWS)
 
-    # 1. The word "wordle" starts puzzle 0. Letters are guesses and digits pick a puzzle.
-    lookup("wd_boot", [f"sub {' '.join(map(u, w))} by {number(0)};" for w in WORDS])
-    single("wd_raw", [(u(ch), raw(ch.lower())) for ch in letters])
-    single("wd_digit", [(u(str(d)), number(d)) for d in range(10)])
-    rules = [f"sub {after} {group(map(u, letters))}' lookup wd_raw;"]
+    # 1. The word "guess" starts puzzle 0. Letters are guesses and digits pick a puzzle.
+    #    Both are in one lookup so that during a game "guess" is a guess like any other.
+    lookup("gu_boot", [f"sub {' '.join(map(u, w))} by {number(0)};" for w in WORDS], run=False)
+    single("gu_raw", [(u(ch), raw(ch.lower())) for ch in letters])
+    single("gu_digit", [(u(str(d)), number(d)) for d in range(10)])
+    rules = [f"sub {after} {group(map(u, letters))}' lookup gu_raw;"]
     for n in range(10):
-        single(f"wd_digit_{n}", [(u(str(d)), number(n * 10 + d)) for d in range(10)])
-        rules.append(f"sub {number(n)} {group(u(str(d)) for d in range(10))}' lookup wd_digit_{n};")
-    rules.append(f"sub {after} {group(u(str(d)) for d in range(10))}' lookup wd_digit;")
-    lookup("wd_read_keys", rules)
+        single(f"gu_digit_{n}", [(u(str(d)), number(n * 10 + d)) for d in range(10)])
+        rules.append(f"sub {number(n)} {group(u(str(d)) for d in range(10))}' lookup gu_digit_{n};")
+    rules.append(f"sub {after} {group(u(str(d)) for d in range(10))}' lookup gu_digit;")
+    for w in WORDS:
+        first, *rest = map(u, w)
+        rules.append(f"sub {first}' lookup gu_boot {' '.join(g + chr(39) for g in rest)};")
+    lookup("gu_read_keys", rules)
 
     # 2. The end of the game's text gets the grid, the keys and the width.
     keys = " ".join(keycap(ch) for ch in AZ)
-    lookup("wd_add_board", [f"sub {g} by {g} wf {keys} WIDTH;" for g in NUMBERS + RAWS], run=False)
-    lookup("wd_board", [f"ignore sub {after}' {after};", f"sub {after}' lookup wd_add_board;"])
+    lookup("gu_add_board", [f"sub {g} by {g} wf {keys} WIDTH;" for g in NUMBERS + RAWS], run=False)
+    lookup("gu_board", [f"ignore sub {after}' {after};", f"sub {after}' lookup gu_add_board;"])
 
     # 3. Look up each letter in the answer, and see if the guess was right.
     for s in "g0123":
-        single(f"wd_to_{s}", [(raw(ch), tile(ch, s)) for ch in AZ])
-    single("wd_to_x", [(g, "wx") for g in RAWS])
-    lookup("wd_row_end", [f"sub {g} by {g} weq;" for g in RAWS], run=False)
+        single(f"gu_to_{s}", [(raw(ch), tile(ch, s)) for ch in AZ])
+    single("gu_to_x", [(g, "wx") for g in RAWS])
+    lookup("gu_row_end", [f"sub {g} by {g} weq;" for g in RAWS], run=False)
     for r in range(ROWS):
-        single(f"wd_row_{r}", [("weq", row(r))])
-    single("wd_win", list(zip(ROW_ENDS, WINS)))
+        single(f"gu_row_{r}", [("weq", row(r))])
+    single("gu_win", list(zip(ROW_ENDS, WINS)))
     for name in ["count_row", "check_win"] + [f"grade_{c}" for c in range(COLS)]:
-        manual(f"wd_{name}")
-    manual("wd_play", run=True)
+        manual(f"gu_{name}")
+    manual("gu_play", run=True)
 
     # 4. Settle letters in the wrong place, using up right ones first.
-    single("wd_to_p", [(tile(ch, s), tile(ch, "p")) for s in STATES for ch in AZ])
-    single("wd_to_y", [(tile(ch, s), tile(ch, "y")) for s in "123" for ch in AZ])
-    single("wd_to_absent", [(tile(ch, s), tile(ch, "0")) for s in "123" for ch in AZ])
-    manual("wd_pending", run=True)
-    manual("wd_misplaced", run=True)
+    single("gu_to_p", [(tile(ch, s), tile(ch, "p")) for s in STATES for ch in AZ])
+    single("gu_to_y", [(tile(ch, s), tile(ch, "y")) for s in "123" for ch in AZ])
+    single("gu_to_absent", [(tile(ch, s), tile(ch, "0")) for s in "123" for ch in AZ])
+    manual("gu_pending", run=True)
+    manual("gu_misplaced", run=True)
 
     # 5. Hide earlier games, then draw the keys and the line of text.
-    single("wd_to_nx", [(g, "wnx") for g in NUMBERS])
-    single("wd_to_hidden", [(g, "wx") for g in TILES + ROW_ENDS + WINS])
-    manual("wd_hide_numbers", run=True)
-    lookup("wd_hide", [f"sub [wnx wx] {group(TILES + ROW_ENDS + WINS)}' lookup wd_to_hidden;"])
+    single("gu_to_nx", [(g, "wnx") for g in NUMBERS])
+    single("gu_to_hidden", [(g, "wx") for g in TILES + ROW_ENDS + WINS])
+    manual("gu_hide_numbers", run=True)
+    lookup("gu_hide", [f"sub [wnx wx] {group(TILES + ROW_ENDS + WINS)}' lookup gu_to_hidden;"])
     for s, new in (("g", "g"), ("y", "y"), ("0", "a")):
-        single(f"wd_key_{new}", [(keycap(ch), keycap(ch, new)) for ch in AZ])
+        single(f"gu_key_{new}", [(keycap(ch), keycap(ch, new)) for ch in AZ])
         for ch in AZ:
-            manual(f"wd_keys_{new}_{ch}", run=True)
-    single("wd_to_won", [(g, "wl.won") for g in NUMBERS])
-    single("wd_to_lost", [(number(n), lost(n)) for n in range(100)])
-    manual("wd_label", run=True)
+            manual(f"gu_keys_{new}_{ch}", run=True)
+    single("gu_to_won", [(g, "wl.won") for g in NUMBERS])
+    single("gu_to_lost", [(number(n), lost(n)) for n in range(100)])
+    manual("gu_label", run=True)
 
 
 def positions():
@@ -113,10 +117,10 @@ def positions():
         before = f"[{row(r - 1)} {won_row(r - 1)}]" if r else "@WL"
         for c in range(COLS):
             if r or c:
-                out.append(f"lookup wd_at_{r}_{c} {{ pos @WT <{c * TILE} {-r * TILE} 0 0>; }} wd_at_{r}_{c};")
-                rules.append(f"pos {before} {'@WT ' * c}@WT' lookup wd_at_{r}_{c};")
-    out.append("lookup wd_place {" + " ".join(rules) + "} wd_place;")
-    return "\n".join(out) + "\nfeature mark { lookup wd_place; } mark;"
+                out.append(f"lookup gu_at_{r}_{c} {{ pos @WT <{c * TILE} {-r * TILE} 0 0>; }} gu_at_{r}_{c};")
+                rules.append(f"pos {before} {'@WT ' * c}@WT' lookup gu_at_{r}_{c};")
+    out.append("lookup gu_place {" + " ".join(rules) + "} gu_place;")
+    return "\n".join(out) + "\nfeature mark { lookup gu_place; } mark;"
 
 
 def add_rules(ctx):
@@ -124,28 +128,28 @@ def add_rules(ctx):
     ctx.marks += MARKS
     START = NUMBERS + ROW_ENDS[:-1]
 
-    fill("wd_play", [rule([["wx"] + WINS + ROW_ENDS[-1:]], [RAWS], [(0, "wd_to_x")])]
-         + [rule([TILES] * c + [START], [RAWS], [(0, f"wd_grade_{c}")]) for c in range(COLS - 1)]
+    fill("gu_play", [rule([["wx"] + WINS + ROW_ENDS[-1:]], [RAWS], [(0, "gu_to_x")])]
+         + [rule([TILES] * c + [START], [RAWS], [(0, f"gu_grade_{c}")]) for c in range(COLS - 1)]
          + [rule([TILES] * (COLS - 1) + [START], [RAWS], [
-             (0, "wd_row_end"), (0, f"wd_grade_{COLS - 1}"), (1, "wd_count_row"), (1, "wd_check_win")])])
+             (0, "gu_row_end"), (0, f"gu_grade_{COLS - 1}"), (1, "gu_count_row"), (1, "gu_check_win")])])
     for c in range(COLS):
         rules = []
         for ch in AZ:
             right = [number(n) for n, w in enumerate(ANSWERS) if w[c] == ch]
             if right:
-                rules.append(rule([right], [raw(ch)], [(0, "wd_to_g")]))
+                rules.append(rule([right], [raw(ch)], [(0, "gu_to_g")]))
             for k in TIMES[ch]:
                 has = [number(n) for n, w in enumerate(ANSWERS) if w.count(ch) == k]
-                rules.append(rule([has], [raw(ch)], [(0, f"wd_to_{k}")]))
-        fill(f"wd_grade_{c}", rules + [rule([], [RAWS], [(0, "wd_to_0")])], IGNORE_BASES, NUMBERS + RAWS)
-    fill("wd_count_row", [rule([NUMBERS], ["weq"], [(0, "wd_row_0")])] + [
-        rule([row(r)], ["weq"], [(0, f"wd_row_{r + 1}")]) for r in range(ROWS - 1)],
+                rules.append(rule([has], [raw(ch)], [(0, f"gu_to_{k}")]))
+        fill(f"gu_grade_{c}", rules + [rule([], [RAWS], [(0, "gu_to_0")])], IGNORE_BASES, NUMBERS + RAWS)
+    fill("gu_count_row", [rule([NUMBERS], ["weq"], [(0, "gu_row_0")])] + [
+        rule([row(r)], ["weq"], [(0, f"gu_row_{r + 1}")]) for r in range(ROWS - 1)],
          IGNORE_BASES, NUMBERS + ROW_ENDS + ["weq"])
-    fill("wd_check_win", [rule([[tile(ch, "g") for ch in AZ]] * COLS, [ROW_ENDS], [(0, "wd_win")])])
+    fill("gu_check_win", [rule([[tile(ch, "g") for ch in AZ]] * COLS, [ROW_ENDS], [(0, "gu_win")])])
 
     before, after = NUMBERS + ROW_ENDS, ROW_ENDS + WINS
-    fill("wd_pending", [rule([TILES] * c + [before], [TILES], [], [TILES] * (COLS - 1 - c) + [after])
-                        for c in range(COLS)] + [rule([], [TILES], [(0, "wd_to_p")])])
+    fill("gu_pending", [rule([TILES] * c + [before], [TILES], [], [TILES] * (COLS - 1 - c) + [after])
+                        for c in range(COLS)] + [rule([], [TILES], [(0, "gu_to_p")])])
     rules = []
     for ch in AZ:
         used = {"left": [tile(ch, "g"), tile(ch, "y")], "right": [tile(ch, "g")]}
@@ -155,18 +159,18 @@ def add_rules(ctx):
                 for count in range(k):
                     for where in combinations([i for i in range(COLS) if i != c], count):
                         cells = [(used if i in where else other)["left" if i < c else "right"] for i in range(COLS)]
-                        rules.append(rule(cells[:c][::-1] + [before], [tile(ch, str(k))], [(0, "wd_to_y")],
+                        rules.append(rule(cells[:c][::-1] + [before], [tile(ch, str(k))], [(0, "gu_to_y")],
                                           cells[c + 1:]))
-    rules.append(rule([], [[tile(ch, s) for s in "123" for ch in AZ]], [(0, "wd_to_absent")]))
-    fill("wd_misplaced", rules)
+    rules.append(rule([], [[tile(ch, s) for s in "123" for ch in AZ]], [(0, "gu_to_absent")]))
+    fill("gu_misplaced", rules)
 
-    fill("wd_hide_numbers", [rule([], [NUMBERS], [(0, "wd_to_nx")], [NUMBERS])], IGNORE_BASES, NUMBERS)
+    fill("gu_hide_numbers", [rule([], [NUMBERS], [(0, "gu_to_nx")], [NUMBERS])], IGNORE_BASES, NUMBERS)
     for s, new in (("g", "g"), ("y", "y"), ("0", "a")):
         for ch in AZ:
-            fill(f"wd_keys_{new}_{ch}", [rule([tile(ch, s)], [keycap(ch)], [(0, f"wd_key_{new}")])],
+            fill(f"gu_keys_{new}_{ch}", [rule([tile(ch, s)], [keycap(ch)], [(0, f"gu_key_{new}")])],
                  IGNORE_BASES, [tile(ch, s), keycap(ch)])
-    fill("wd_label", [rule([], [NUMBERS], [(0, "wd_to_won")], [ROW_ENDS] * r + [WINS]) for r in range(ROWS)]
-         + [rule([], [NUMBERS], [(0, "wd_to_lost")], [ROW_ENDS] * ROWS)], IGNORE_BASES, NUMBERS + ROW_ENDS + WINS)
+    fill("gu_label", [rule([], [NUMBERS], [(0, "gu_to_won")], [ROW_ENDS] * r + [WINS]) for r in range(ROWS)]
+         + [rule([], [NUMBERS], [(0, "gu_to_lost")], [ROW_ENDS] * ROWS)], IGNORE_BASES, NUMBERS + ROW_ENDS + WINS)
 
 
 # ---------------------------------------------------------------- drawing
@@ -196,6 +200,6 @@ def draw(add, shape, text_rects):
         for state, color in COLORS.items():
             add(keycap(ch, state), [(color, shape([(x + 5, y, x + 235, y + 320)], letter))])
     for n, answer in enumerate(ANSWERS):
-        add(number(n), [(None, shape(text_rects(f"WORDLE {n}", 50, LEFT)))])
+        add(number(n), [(None, shape(text_rects(f"GUESS {n}", 50, LEFT)))])
         add(lost(n), [(None, shape(text_rects(f"IT WAS {answer.upper()}", 48, LEFT)))])
     add("wl.won", [(COLORS["g"], shape(text_rects("SOLVED!", 50, LEFT)))])

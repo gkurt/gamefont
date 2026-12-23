@@ -23,8 +23,8 @@ from fontTools.ttLib import TTFont
 
 import dino_font
 import sokoban_font
-import tetris_font
-import wordle_font
+import blocks_font
+import guess_font
 from chains import Contexts, chain_subtable, fill_lookup
 from game import (DELTA, FOOD, H, KEYS, MAX_SCORE, OPPOSITE, RESTART, START_CELLS,
                   START_LEN, STATES, TICK, W, WORDS, step)
@@ -33,7 +33,7 @@ from pixels import COLUMNS, text_rects
 OUT = Path(__file__).parent / "dist"
 FAMILY = "GameFont"
 CELLS, DIRS = range(W * H), "UDLR"
-NAMES = WORDS + sokoban_font.WORDS + tetris_font.WORDS + wordle_font.WORDS + dino_font.WORDS
+NAMES = WORDS + sokoban_font.WORDS + blocks_font.WORDS + guess_font.WORDS + dino_font.WORDS
 MAX_LEN = START_LEN + MAX_SCORE
 BITE_DISTANCES = range(4, MAX_LEN, 2)   # a grid walk only returns after an even count
 
@@ -89,8 +89,8 @@ def features():
     starts = sorted({w[:n] for w in NAMES for n in range(2, len(w))}, key=len, reverse=True)
     lookup("hold_names", [f"ignore sub {u(w[0])}' {' '.join(map(u, w[1:]))};" for w in starts])
 
-    # Before anything else, so that wordle can use other games' names as guesses.
-    wordle_font.features(out, lookup)
+    # Before anything else, so that the guess game can use other games' names as guesses.
+    guess_font.features(out, lookup)
 
     # 1. The word "snake" starts a game.
     lookup("boot", [f"sub {' '.join(map(u, w))} by START;" for w in WORDS])
@@ -175,7 +175,7 @@ def features():
     lookup("game_over", ["sub @S' lookup to_over X;"])
 
     sokoban_font.features(out, lookup)
-    tetris_font.features(out, lookup)
+    blocks_font.features(out, lookup)
     dino_font.features(out, lookup)
 
     # The same again for the games themselves. HarfBuzz does not mark letters while a lookup
@@ -184,7 +184,7 @@ def features():
 
     # ccmp rather than liga/calt: it stays on when ligatures are switched off.
     out.append("feature ccmp {\n" + "\n".join(f"  lookup {n};" for n in ordered) + "\n} ccmp;")
-    out += [tetris_font.positions(), wordle_font.positions()]
+    out += [blocks_font.positions(), guess_font.positions()]
     return "\n".join(out), names
 
 
@@ -214,7 +214,7 @@ OVER_ADVANCE = BOARD_ADVANCE + 50   # lets a page see that the game ended by mea
 PALETTE = ["#4caf57", "#2f9440", "#e0801f", "#f0483e"]
 BODY, HEAD, DEAD, FOOD_COLOR = range(4)
 PALETTE += ["#7d8791", "#3b82d6", "#c98a3c"]   # sokoban
-PARTS = [tetris_font, wordle_font, dino_font]
+PARTS = [blocks_font, guess_font, dino_font]
 PALETTE += [c for part in PARTS for c in part.COLORS.values() if c not in PALETTE]
 FOREGROUND = 0xFFFF           # the text colour
 
@@ -363,8 +363,8 @@ def build():
     fb.setupHorizontalMetrics({g: (advances.get(g, 0), getattr(glyf[g], "xMin", 0)) for g in order})
     fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
     fb.setupNameTable({"familyName": FAMILY, "styleName": "Regular",
-                       "uniqueFontIdentifier": "GameFont-Regular-1.41", "fullName": FAMILY,
-                       "psName": "GameFont-Regular", "version": "Version 1.410"})
+                       "uniqueFontIdentifier": "GameFont-Regular-1.5", "fullName": FAMILY,
+                       "psName": "GameFont-Regular", "version": "Version 1.500"})
     fb.setupOS2(version=4, sTypoAscender=ASCENT, sTypoDescender=DESCENT, sTypoLineGap=0,
                 usWinAscent=ASCENT, usWinDescent=-DESCENT, sxHeight=500, sCapHeight=700,
                 fsSelection=0x40 | 0x80)

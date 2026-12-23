@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GameFont</title>
-<meta name="description" content="A font that plays snake, sokoban, tetris, wordle and the dinosaur game as you type.">
+<meta name="description" content="A font with five games in it: snake, sokoban, falling blocks, word guessing and a dinosaur runner. Play by typing.">
 <style>
   @font-face { font-family: "GameFont"; src: url("dist/GameFont.woff2") format("woff2"); }
   :root { color-scheme: light dark; --bg: #f3f5ee; --fg: #1b261f; --dim: #5d6b61; --line: #c9d1c4; }
@@ -35,7 +35,7 @@
 <p>A font with games in it. Type a game's name to play. Backspace undoes a move.
   To switch games, clear the box or press Enter first.</p>
 <div id="start"><button type="button">snake</button> <button type="button">sokoban</button>
-  <button type="button">tetris</button> <button type="button">wordle</button> <button type="button">dino</button>
+  <button type="button">blocks</button> <button type="button">guess</button> <button type="button">dino</button>
   <label id="realtime" hidden><input type="checkbox" id="clock" checked> Realtime</label></div>
 <p id="hint"></p>
 <textarea id="game" aria-label="Game" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus></textarea>
@@ -55,20 +55,20 @@
       keys: wasd, ms: () => 160, keyResets: true },
     sokoban: { hint: "Push every box onto a marked cell. WASD or arrows to move, R to restart, N for the next level, 1–8 to pick one.",
       keys: wasd },
-    tetris: { hint: "A and D or arrows to move, W or up to rotate, S to move down, X or Space to drop, R to restart. Starts on your first move.",
+    blocks: { hint: "Fill rows to clear them. A and D or arrows to move, W or up to rotate, S to move down, X or Space to drop, R to restart. Starts on your first move.",
       keys: { ...wasd, " ": "x" }, ms: () => 500 },
-    wordle: { hint: "Type five-letter guesses. Green is the right place, yellow is elsewhere in the word. Type a number from 0 to 99 for another puzzle.",
+    guess: { hint: "Find the five-letter word by typing guesses. Green is the right place, yellow is elsewhere in the word. Type a number from 0 to 99 for another puzzle.",
       keys: {} },
     dino: { hint: "W, up or Space to jump, S or down to duck, R to restart. Starts on your first jump and slowly speeds up.",
       keys: { ArrowUp: "w", ArrowDown: "s", " ": "w" }, ms: (moves) => Math.max(65, 110 - moves / 15),
       keyResets: true, noRepeat: true },
   };
   // The last game in the text: its name and what was typed after it. Every letter after
-  // "wordle" is a guess, even if it spells another game.
+  // "guess" is a guess, even if it spells another game.
   const current = () => {
-    const last = [...game.value.matchAll(/wordle[a-z0-9]*|snake|sokoban|tetris|dinosaur|dino/gi)].pop();
+    const last = [...game.value.matchAll(/guess[a-z0-9]*|snake|sokoban|blocks|dinosaur|dino/gi)].pop();
     if (!last) return null;
-    const word = /^(wordle|dinosaur)/i.exec(last[0])?.[0] ?? last[0];
+    const word = /^(guess|dinosaur)/i.exec(last[0])?.[0] ?? last[0];
     const name = word.toLowerCase().replace("saur", "");
     return { ...GAMES[name], text: game.value.slice(last.index), typed: game.value.slice(last.index + word.length) };
   };
@@ -100,7 +100,7 @@
     to.scrollTop = to.scrollHeight;
     const now = current();
     el("realtime").hidden = !now?.ms;
-    el("hint").textContent = now?.hint ?? "Type snake, sokoban, tetris, wordle or dino, or press a button.";
+    el("hint").textContent = now?.hint ?? "Type snake, sokoban, blocks, guess or dino, or press a button.";
     wind();
   };
   game.addEventListener("input", () => changed(game, raw));
@@ -122,7 +122,7 @@
   el("start").addEventListener("click", (e) => {
     if (e.target.tagName !== "BUTTON") return;
     const name = e.target.textContent;
-    game.value = name === "wordle" ? name + Math.floor(Math.random() * 100) : name;
+    game.value = name === "guess" ? name + Math.floor(Math.random() * 100) : name;
     changed(game, raw);
     game.focus();
     game.setSelectionRange(game.value.length, game.value.length);

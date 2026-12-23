@@ -1,4 +1,4 @@
-"""The tetris part of the font.
+"""The blocks part of the font.
 
 Every move is three tokens: the piece's kind (type, rotation, column), its height, and
 an end marker. When a piece lands they are followed by a whole new board:
@@ -13,7 +13,7 @@ boards only have to be written when they change.
 """
 from chains import IGNORE_BASES, IGNORE_MARKS, chain_subtable
 from game import RESTART
-from tetris import (H, HALF, KEYS, KINDS, MAX_LINES, QUEUES, SHAPES, SPIN_KINDS, SPIN_ROWS,
+from blocks import (H, HALF, KEYS, KINDS, MAX_LINES, QUEUES, SHAPES, SPIN_KINDS, SPIN_ROWS,
                     START_QUEUE, START_TYPE, TYPES, W, WORDS, cells, draw_next, spawn, turned)
 
 SLOTS = 2 * H
@@ -76,113 +76,113 @@ def features(out, lookup):
     def manual(name, run=False):       # filled in by add_rules()
         lookup(name, ["sub tbx by tbx;"], run=run)
 
-    # 1. The word "tetris" starts a game; letters after a tetris token are moves.
-    lookup("tt_boot", [f"sub {' '.join(map(u, w))} by tgo;" for w in WORDS])
+    # 1. The word "blocks" starts a game; letters after a blocks token are moves.
+    lookup("bk_boot", [f"sub {' '.join(map(u, w))} by tgo;" for w in WORDS])
     rules = []
     for a, keys in KEYS.items():
         tokens = {"S": "tkq.S tyq.down tz.d", "X": "tkq.S tyq.down tz.h"}.get(a, f"tkq.{a} tyq.same tz.n")
         rules += [f"sub {u(k)} by {tokens};" for k in keys]
-    lookup("tt_moves", rules, run=False)
-    lookup("tt_restart", [f"sub {u(k)} by tgo;" for k in RESTART], run=False)
+    lookup("bk_moves", rules, run=False)
+    lookup("bk_restart", [f"sub {u(k)} by tgo;" for k in RESTART], run=False)
     after = group(["tgo"] + END)
-    lookup("tt_read_keys", [f"sub {after} {group(u(k) for ks in KEYS.values() for k in ks)}' lookup tt_moves;",
-                            f"sub {after} {group(map(u, RESTART))}' lookup tt_restart;"])
+    lookup("bk_read_keys", [f"sub {after} {group(u(k) for ks in KEYS.values() for k in ks)}' lookup bk_moves;",
+                            f"sub {after} {group(map(u, RESTART))}' lookup bk_restart;"])
     k, y = spawn(START_TYPE)
-    lookup("tt_new", [f"sub tgo by {lines(0)} {(half(0) + ' ') * SLOTS}{queue(START_QUEUE)} "
+    lookup("bk_new", [f"sub tgo by {lines(0)} {(half(0) + ' ') * SLOTS}{queue(START_QUEUE)} "
                       f"{kind(INDEX[k])} {height(y + 1)} tz.n;"])
 
     # 2. The results the state machine picks from.
     for i, k in enumerate(KINDS):
-        single(f"tt_from_{i}", [(f"tkq.{a}", try_kind(INDEX[turned(k, a)])) for a in "LRWS"])
-        single(f"tt_kind_{i}", [("tkr", kind(i))])
+        single(f"bk_from_{i}", [(f"tkq.{a}", try_kind(INDEX[turned(k, a)])) for a in "LRWS"])
+        single(f"bk_kind_{i}", [("tkr", kind(i))])
     for n in HEIGHTS[:-1]:
-        single(f"tt_height_{n}", [("tyq.same", try_height(n)), ("tyq.down", try_height(n + 1))])
+        single(f"bk_height_{n}", [("tyq.same", try_height(n)), ("tyq.down", try_height(n + 1))])
     for p in range(32):
-        single(f"tt_half_{p}", [("thq", half(p))])
+        single(f"bk_half_{p}", [("thq", half(p))])
     for m in MASKS:
-        single(f"tt_or_{m}", [(half(p), half(p | m)) for p in range(32)])
+        single(f"bk_or_{m}", [(half(p), half(p | m)) for p in range(32)])
     for n in range(MAX_LINES + 1):
-        single(f"tt_lines_{n}", [("tbq", lines(n))])
+        single(f"bk_lines_{n}", [("tbq", lines(n))])
     # Copying the queue takes two steps, the bag and then the type, to need fewer lookups.
     for bag in range(127):
         first = next(q for q in QUEUES if q[0] == bag)
-        single(f"tt_bag_{bag}", [("tgq", queue(first))])
+        single(f"bk_bag_{bag}", [("tgq", queue(first))])
     for t in TYPES:
-        single(f"tt_next_{t}", [(queue(q), queue((q[0], t))) for q in QUEUES if (q[0], t) in QUEUES])
+        single(f"bk_next_{t}", [(queue(q), queue((q[0], t))) for q in QUEUES if (q[0], t) in QUEUES])
     for a in range(SPIN_KINDS):
         for b in range(SPIN_ROWS):
-            single(f"tt_pick_{a}_{b}", [(queue(q), queue(draw_next(q, a, b))) for q in QUEUES])
+            single(f"bk_pick_{a}_{b}", [(queue(q), queue(draw_next(q, a, b))) for q in QUEUES])
     for t in TYPES:
-        single(f"tt_spawn_{t}", [("tksq", try_kind(INDEX[spawn(t)[0]]))])
+        single(f"bk_spawn_{t}", [("tksq", try_kind(INDEX[spawn(t)[0]]))])
     for n in (0, 1):
-        single(f"tt_spawn_at_{n}", [("tysq", try_height(n))])
-    single("tt_fits", zip(TRY, FITS))
-    single("tt_hits", zip(TRY, HITS))
-    single("tt_lower", [(fits(n), try_height(n + 1)) for n in HEIGHTS[:-1]])
-    single("tt_keep_kind", list(zip(TRY_KIND, KIND)))
-    single("tt_undo_kind", [(g, "tkr") for g in TRY_KIND])
-    single("tt_keep_height", list(zip(FITS + HITS, HEIGHT + HEIGHT)))
-    single("tt_back_up", [(hits(n), height(n - 1)) for n in HEIGHTS[1:]])
-    single("tt_land", [("tz.d", "tzl"), ("tz.h", "tzl")])
-    single("tt_dead", [(g, "tkx") for g in KEY_KIND + TRY_KIND] + [(g, "tyx") for g in KEY_HEIGHT + HITS])
+        single(f"bk_spawn_at_{n}", [("tysq", try_height(n))])
+    single("bk_fits", zip(TRY, FITS))
+    single("bk_hits", zip(TRY, HITS))
+    single("bk_lower", [(fits(n), try_height(n + 1)) for n in HEIGHTS[:-1]])
+    single("bk_keep_kind", list(zip(TRY_KIND, KIND)))
+    single("bk_undo_kind", [(g, "tkr") for g in TRY_KIND])
+    single("bk_keep_height", list(zip(FITS + HITS, HEIGHT + HEIGHT)))
+    single("bk_back_up", [(hits(n), height(n - 1)) for n in HEIGHTS[1:]])
+    single("bk_land", [("tz.d", "tzl"), ("tz.h", "tzl")])
+    single("bk_dead", [(g, "tkx") for g in KEY_KIND + TRY_KIND] + [(g, "tyx") for g in KEY_HEIGHT + HITS])
     board = "tbq " + "thq " * SLOTS + "tw"
-    lookup("tt_new_board", [f"sub tzl by {board};", f"sub tw by {board};"], run=False)
-    lookup("tt_new_piece", ["sub tw by tgq tksq tysq tz.n;"], run=False)
+    lookup("bk_new_board", [f"sub tzl by {board};", f"sub tw by {board};"], run=False)
+    lookup("bk_new_piece", ["sub tw by tgq tksq tysq tz.n;"], run=False)
 
     # 3. The state machine itself.
     for name in ("copy", "above", "same_lines", "more_lines", "copy_bag", "copy_next", "pick", "spawn", "spawn_at",
                  "try_kind", "try_height", "test", "old_kind", "fix_kind", "fix_height", "check_landed",
                  "fix_spawn_kind", "fix_spawn_height", "settle", "land"):
-        manual(f"tt_do_{name}")
+        manual(f"bk_do_{name}")
     for n in HEIGHTS:
-        manual(f"tt_test_{n}")
+        manual(f"bk_test_{n}")
     for i in range(SLOTS):
         for rel in range(4):
-            manual(f"tt_merge_{i}_{rel}")
-    manual("tt_play", run=True)
+            manual(f"bk_merge_{i}_{rel}")
+    manual("bk_play", run=True)
 
     # 4. Draw the last board, piece and queue; hide the rest.
-    single("tt_to_tbx", [(g, "tbx") for g in LINES])
-    single("tt_to_score", [(lines(n), score(n)) for n in range(MAX_LINES + 1)])
-    single("tt_to_over", [(lines(n), over(n)) for n in range(MAX_LINES + 1)])
-    single("tt_to_nul", [(g, "NUL") for g in QUEUE + KIND + END])
-    manual("tt_hide_boards", run=True)
-    manual("tt_hide_queues", run=True)
+    single("bk_to_tbx", [(g, "tbx") for g in LINES])
+    single("bk_to_score", [(lines(n), score(n)) for n in range(MAX_LINES + 1)])
+    single("bk_to_over", [(lines(n), over(n)) for n in range(MAX_LINES + 1)])
+    single("bk_to_nul", [(g, "NUL") for g in QUEUE + KIND + END])
+    manual("bk_hide_boards", run=True)
+    manual("bk_hide_queues", run=True)
     out += [f"@TL = {group(LINES)};", f"@TH = {group(HALVES)};", f"@TK = {group(KIND)};",
             f"@TY = {group(HEIGHT)};", f"@TZ = {group(END)};", f"@TG = {group(QUEUE)};",
             f"@TP = {group(piece(i) for i in range(len(KINDS)))};",
             f"@TN = {group(preview(q[1]) for q in QUEUES)};",
             f"@TD = {group([score(n) for n in range(100)] + [over(n) for n in range(100)])};",
             *(f"@TS{side} = {group(shown(side, p) for p in range(32))};" for side in (0, 1))]
-    single("tt_to_thx", [(g, "thx") for g in HALVES])
-    lookup("tt_hide_halves", ["sub [tbx thx] @TH' lookup tt_to_thx;"])
+    single("bk_to_thx", [(g, "thx") for g in HALVES])
+    lookup("bk_hide_halves", ["sub [tbx thx] @TH' lookup bk_to_thx;"])
     halves = "@TH " * SLOTS
-    lookup("tt_draw_score", [f"sub @TL' lookup tt_to_over {halves}@TG [@TK tkx] tyx;",
-                             "sub @TL' lookup tt_to_score;"])
+    lookup("bk_draw_score", [f"sub @TL' lookup bk_to_over {halves}@TG [@TK tkx] tyx;",
+                             "sub @TL' lookup bk_to_score;"])
     for side in (0, 1):
-        lookup(f"tt_side_{side}", [f"sub @TH by @TS{side};"], run=False)
-    lookup("tt_draw_halves", ["sub [@TD @TS1] @TH' lookup tt_side_0;", "sub @TS0 @TH' lookup tt_side_1;"])
-    lookup("tt_draw_queue", ["sub @TG by @TN;"])
-    single("tt_to_width", [(g, "WIDTH") for g in END])
-    single("tt_to_wider", [(g, "WIDER") for g in END])
-    lookup("tt_draw_end", ["sub @TZ' lookup tt_to_nul [@TK tkx tbx @TD];", "sub tyx @TZ' lookup tt_to_wider;",
-                           "sub @TZ' lookup tt_to_width;"])
-    lookup("tt_to_piece", ["sub @TK by @TP;"], run=False)
-    lookup("tt_draw_piece", ["sub @TK' lookup tt_to_piece @TY WIDTH;", "sub @TK' lookup tt_to_nul;"])
+        lookup(f"bk_side_{side}", [f"sub @TH by @TS{side};"], run=False)
+    lookup("bk_draw_halves", ["sub [@TD @TS1] @TH' lookup bk_side_0;", "sub @TS0 @TH' lookup bk_side_1;"])
+    lookup("bk_draw_queue", ["sub @TG by @TN;"])
+    single("bk_to_width", [(g, "WIDTH") for g in END])
+    single("bk_to_wider", [(g, "WIDER") for g in END])
+    lookup("bk_draw_end", ["sub @TZ' lookup bk_to_nul [@TK tkx tbx @TD];", "sub tyx @TZ' lookup bk_to_wider;",
+                           "sub @TZ' lookup bk_to_width;"])
+    lookup("bk_to_piece", ["sub @TK by @TP;"], run=False)
+    lookup("bk_draw_piece", ["sub @TK' lookup bk_to_piece @TY WIDTH;", "sub @TK' lookup bk_to_nul;"])
 
 
 def positions():
     """GPOS: pieces and rows are drawn on the top row and moved down to their place."""
-    out, run = [], ["tt_drop_piece", "tt_drop_rows"]
+    out, run = [], ["bk_drop_piece", "bk_drop_rows"]
     for n in HEIGHTS:
-        out.append(f"lookup tt_down_{n} {{ pos @TP <0 {-(n - 1) * CELL} 0 0>; }} tt_down_{n};")
+        out.append(f"lookup bk_down_{n} {{ pos @TP <0 {-(n - 1) * CELL} 0 0>; }} bk_down_{n};")
     for r in range(1, H):
-        out.append(f"lookup tt_row_{r} {{ pos [@TS0 @TS1] <0 {-r * CELL} 0 0>; }} tt_row_{r};")
-    out.append("lookup tt_drop_piece {" + " ".join(
-        f"pos @TP' lookup tt_down_{n} {height(n)};" for n in HEIGHTS if n != 1) + "} tt_drop_piece;")
-    out.append("lookup tt_drop_rows {" + " ".join(
-        f"pos @TD {'@TS0 @TS1 ' * r}{'@TS0 ' * side}@TS{side}' lookup tt_row_{r};"
-        for r in range(1, H) for side in (0, 1)) + "} tt_drop_rows;")
+        out.append(f"lookup bk_row_{r} {{ pos [@TS0 @TS1] <0 {-r * CELL} 0 0>; }} bk_row_{r};")
+    out.append("lookup bk_drop_piece {" + " ".join(
+        f"pos @TP' lookup bk_down_{n} {height(n)};" for n in HEIGHTS if n != 1) + "} bk_drop_piece;")
+    out.append("lookup bk_drop_rows {" + " ".join(
+        f"pos @TD {'@TS0 @TS1 ' * r}{'@TS0 ' * side}@TS{side}' lookup bk_row_{r};"
+        for r in range(1, H) for side in (0, 1)) + "} bk_drop_rows;")
     # Any always-on feature will do.
     return "\n".join(out) + "\nfeature mark {" + " ".join(f"lookup {n};" for n in run) + "} mark;"
 
@@ -195,15 +195,15 @@ def add_rules(ctx):
     everything = range(1, SLOTS + 1)
 
     # New boards. The same slot of the board before is always 41 glyphs back.
-    fill("tt_do_copy", [rule([board] * SLOTS + [half(p)], ["thq"], [(0, f"tt_half_{p}")])
+    fill("bk_do_copy", [rule([board] * SLOTS + [half(p)], ["thq"], [(0, f"bk_half_{p}")])
                         for p in range(32)], IGNORE_MARKS)
-    fill("tt_do_above", [rule([board] * (SLOTS + 2) + [half(p)], ["thq"], [(0, f"tt_half_{p}")])
+    fill("bk_do_above", [rule([board] * (SLOTS + 2) + [half(p)], ["thq"], [(0, f"bk_half_{p}")])
                          for p in range(32)], IGNORE_MARKS)
     classes = {1: HALVES} | {n + 2: [g] for n, g in enumerate(LINES)}
     for name, more in (("same", 0), ("more", 1)):
-        rules = [([1] * SLOTS + [n + 2], index[f"tt_lines_{min(n + more, MAX_LINES)}"])
+        rules = [([1] * SLOTS + [n + 2], index[f"bk_lines_{min(n + more, MAX_LINES)}"])
                  for n in range(MAX_LINES + 1)]
-        fill(f"tt_do_{name}_lines", [chain_subtable(font, ["tbq"], classes, rules)], IGNORE_MARKS)
+        fill(f"bk_do_{name}_lines", [chain_subtable(font, ["tbq"], classes, rules)], IGNORE_MARKS)
 
     # Merging the landed piece, which is right before the new board.
     for i in range(SLOTS):
@@ -213,45 +213,45 @@ def add_rules(ctx):
                 by_mask.setdefault(half_masks(k, rel)[i % 2], []).append(kind(j))
             by_mask.pop(0, None)
             classes = {1: HALVES, 2: LINES, 3: HEIGHT} | {4 + n: ks for n, ks in enumerate(by_mask.values())}
-            fill(f"tt_merge_{i}_{rel}", [chain_subtable(font, HALVES, classes, [
-                ([1] * i + [2, 3, 4 + n], index[f"tt_or_{m}"]) for n, m in enumerate(by_mask)])])
+            fill(f"bk_merge_{i}_{rel}", [chain_subtable(font, HALVES, classes, [
+                ([1] * i + [2, 3, 4 + n], index[f"bk_or_{m}"]) for n, m in enumerate(by_mask)])])
     rules = []
     for n in HEIGHTS:
-        merges = [(2 * (n - 1 + rel) + side + 1, f"tt_merge_{2 * (n - 1 + rel) + side}_{rel}")
+        merges = [(2 * (n - 1 + rel) + side + 1, f"bk_merge_{2 * (n - 1 + rel) + side}_{rel}")
                   for rel in range(4) for side in (0, 1) if 0 <= n - 1 + rel < H]
-        rules.append(rule([height(n)], ["tzl"], [(0, "tt_new_board"), (0, "tt_do_same_lines")]
-                          + [(i, "tt_do_copy") for i in everything] + merges
-                          + [(SLOTS + 1, "tt_do_settle")]))
-    fill("tt_do_land", rules)
+        rules.append(rule([height(n)], ["tzl"], [(0, "bk_new_board"), (0, "bk_do_same_lines")]
+                          + [(i, "bk_do_copy") for i in everything] + merges
+                          + [(SLOTS + 1, "bk_do_settle")]))
+    fill("bk_do_land", rules)
 
     # While there is a full row, write another board without it. Then bring in a piece.
     rules = []
     for r in reversed(range(H)):
-        rows = [(i, "tt_do_copy" if (i - 1) // 2 > r else "tt_do_above" if i > 2 else "tt_half_0")
+        rows = [(i, "bk_do_copy" if (i - 1) // 2 > r else "bk_do_above" if i > 2 else "bk_half_0")
                 for i in everything]
         rules.append(rule([HALVES] * (2 * (H - 1 - r)) + [half(FULL)] * 2, ["tw"],
-                          [(0, "tt_new_board"), (0, "tt_do_more_lines")] + rows + [(SLOTS + 1, "tt_do_settle")]))
+                          [(0, "bk_new_board"), (0, "bk_do_more_lines")] + rows + [(SLOTS + 1, "bk_do_settle")]))
     rules.append(rule([], ["tw"], [
-        (0, "tt_new_piece"), (0, "tt_do_copy_bag"), (0, "tt_do_copy_next"), (0, "tt_do_pick"), (1, "tt_do_spawn"),
-        (2, "tt_do_spawn_at"), (2, "tt_do_test"), (1, "tt_do_fix_spawn_kind"), (2, "tt_do_fix_spawn_height")]))
-    fill("tt_do_settle", rules, IGNORE_MARKS)
-    fill("tt_do_copy_bag", [chain_subtable(
+        (0, "bk_new_piece"), (0, "bk_do_copy_bag"), (0, "bk_do_copy_next"), (0, "bk_do_pick"), (1, "bk_do_spawn"),
+        (2, "bk_do_spawn_at"), (2, "bk_do_test"), (1, "bk_do_fix_spawn_kind"), (2, "bk_do_fix_spawn_height")]))
+    fill("bk_do_settle", rules, IGNORE_MARKS)
+    fill("bk_do_copy_bag", [chain_subtable(
         font, ["tgq"], {bag + 1: [queue(q) for q in QUEUES if q[0] == bag] for bag in range(127)},
-        [([bag + 1], index[f"tt_bag_{bag}"]) for bag in range(127)])], IGNORE_BASES, SEE_QUEUE)
-    fill("tt_do_copy_next", [rule([[queue(q) for q in QUEUES if q[1] == t]], [QUEUE], [(0, f"tt_next_{t}")])
+        [([bag + 1], index[f"bk_bag_{bag}"]) for bag in range(127)])], IGNORE_BASES, SEE_QUEUE)
+    fill("bk_do_copy_next", [rule([[queue(q) for q in QUEUES if q[1] == t]], [QUEUE], [(0, f"bk_next_{t}")])
                              for t in TYPES], IGNORE_BASES, SEE_QUEUE)
-    fill("tt_do_pick", [rule([[height(n) for n in HEIGHTS if n % SPIN_ROWS == b],
+    fill("bk_do_pick", [rule([[height(n) for n in HEIGHTS if n % SPIN_ROWS == b],
                               [kind(i) for i in range(len(KINDS)) if i % SPIN_KINDS == a]],
-                             [QUEUE], [(0, f"tt_pick_{a}_{b}")])
+                             [QUEUE], [(0, f"bk_pick_{a}_{b}")])
                         for a in range(SPIN_KINDS) for b in range(SPIN_ROWS)], IGNORE_BASES, SEE_LANDED)
-    fill("tt_do_spawn", [rule([QUEUE, [queue(q) for q in QUEUES if q[1] == t]], ["tksq"], [(0, f"tt_spawn_{t}")])
+    fill("bk_do_spawn", [rule([QUEUE, [queue(q) for q in QUEUES if q[1] == t]], ["tksq"], [(0, f"bk_spawn_{t}")])
                          for t in TYPES], IGNORE_BASES, SEE_QUEUE)
-    fill("tt_do_spawn_at", [rule([try_kind(INDEX[spawn("I")[0]])], ["tysq"], [(0, "tt_spawn_at_0")]),
-                            rule([], ["tysq"], [(0, "tt_spawn_at_1")])])
-    fill("tt_do_fix_spawn_kind", [rule([], [TRY_KIND], [(0, "tt_dead")], [HITS]),
-                                  rule([], [TRY_KIND], [(0, "tt_keep_kind")])])
-    fill("tt_do_fix_spawn_height", [rule([], [HITS], [(0, "tt_dead")]),
-                                    rule([], [FITS], [(0, "tt_keep_height")])])
+    fill("bk_do_spawn_at", [rule([try_kind(INDEX[spawn("I")[0]])], ["tysq"], [(0, "bk_spawn_at_0")]),
+                            rule([], ["tysq"], [(0, "bk_spawn_at_1")])])
+    fill("bk_do_fix_spawn_kind", [rule([], [TRY_KIND], [(0, "bk_dead")], [HITS]),
+                                  rule([], [TRY_KIND], [(0, "bk_keep_kind")])])
+    fill("bk_do_fix_spawn_height", [rule([], [HITS], [(0, "bk_dead")]),
+                                    rule([], [FITS], [(0, "bk_keep_height")])])
 
     # Does the piece being tried fit on the last board?
     for n in HEIGHTS:
@@ -267,33 +267,33 @@ def add_rules(ctx):
                 back.append([half(p) for p in range(32) if not p & mask])
             while back[-1] == HALVES:
                 back.pop()
-            rules.append(rule(back, [try_height(n)], [(0, "tt_fits")]))
-        rules.append(rule([], [try_height(n)], [(0, "tt_hits")]))
-        fill(f"tt_test_{n}", rules, 0, SEE_TRIAL)
-    fill("tt_do_test", [rule([], [try_height(n)], [(0, f"tt_test_{n}")]) for n in HEIGHTS])
+            rules.append(rule(back, [try_height(n)], [(0, "bk_fits")]))
+        rules.append(rule([], [try_height(n)], [(0, "bk_hits")]))
+        fill(f"bk_test_{n}", rules, 0, SEE_TRIAL)
+    fill("bk_do_test", [rule([], [try_height(n)], [(0, f"bk_test_{n}")]) for n in HEIGHTS])
 
     # One move. The previous move's three tokens are right before this one's.
     kinds = {1: HEIGHT, 2: END} | {i + 3: [g] for i, g in enumerate(KIND)}
-    fill("tt_do_try_kind", [chain_subtable(font, KEY_KIND, kinds,
-                                           [([2, 1, i + 3], index[f"tt_from_{i}"]) for i in range(len(KINDS))])])
-    fill("tt_do_old_kind", [chain_subtable(font, ["tkr"], kinds,
-                                           [([2, 1, i + 3], index[f"tt_kind_{i}"]) for i in range(len(KINDS))])])
-    fill("tt_do_try_height", [rule([TRY_KIND, END, height(n)], [KEY_HEIGHT], [(0, f"tt_height_{n}")])
+    fill("bk_do_try_kind", [chain_subtable(font, KEY_KIND, kinds,
+                                           [([2, 1, i + 3], index[f"bk_from_{i}"]) for i in range(len(KINDS))])])
+    fill("bk_do_old_kind", [chain_subtable(font, ["tkr"], kinds,
+                                           [([2, 1, i + 3], index[f"bk_kind_{i}"]) for i in range(len(KINDS))])])
+    fill("bk_do_try_height", [rule([TRY_KIND, END, height(n)], [KEY_HEIGHT], [(0, f"bk_height_{n}")])
                               for n in HEIGHTS[:-1]])
-    fill("tt_do_check_landed", [rule([HITS], [END[1:]], [(0, "tt_land")])])
-    fill("tt_do_fix_kind", [rule([], [TRY_KIND], [(0, "tt_undo_kind"), (0, "tt_do_old_kind")], [HITS, "tz.n"]),
-                            rule([], [TRY_KIND], [(0, "tt_keep_kind")])])
-    fill("tt_do_fix_height", [rule([], [HITS], [(0, "tt_back_up")], ["tzl"]),
-                              rule([], [FITS + HITS], [(0, "tt_keep_height")])])
-    start = [(0, "tt_do_try_kind"), (1, "tt_do_try_height"), (1, "tt_do_test")]
-    finish = [(2, "tt_do_check_landed"), (0, "tt_do_fix_kind"), (1, "tt_do_fix_height"), (2, "tt_do_land")]
-    fall = [(1, "tt_lower"), (1, "tt_do_test")] * H
-    fill("tt_play", [rule([END, "tyx"], [KEY_KIND, KEY_HEIGHT], [(0, "tt_dead"), (1, "tt_dead")]),
+    fill("bk_do_check_landed", [rule([HITS], [END[1:]], [(0, "bk_land")])])
+    fill("bk_do_fix_kind", [rule([], [TRY_KIND], [(0, "bk_undo_kind"), (0, "bk_do_old_kind")], [HITS, "tz.n"]),
+                            rule([], [TRY_KIND], [(0, "bk_keep_kind")])])
+    fill("bk_do_fix_height", [rule([], [HITS], [(0, "bk_back_up")], ["tzl"]),
+                              rule([], [FITS + HITS], [(0, "bk_keep_height")])])
+    start = [(0, "bk_do_try_kind"), (1, "bk_do_try_height"), (1, "bk_do_test")]
+    finish = [(2, "bk_do_check_landed"), (0, "bk_do_fix_kind"), (1, "bk_do_fix_height"), (2, "bk_do_land")]
+    fall = [(1, "bk_lower"), (1, "bk_do_test")] * H
+    fill("bk_play", [rule([END, "tyx"], [KEY_KIND, KEY_HEIGHT], [(0, "bk_dead"), (1, "bk_dead")]),
                      rule([], ["tkq.S", "tyq.down", "tz.h"], start + fall + finish),
                      rule([], [KEY_KIND, KEY_HEIGHT, END], start + finish)])
 
-    fill("tt_hide_boards", [rule([], [LINES], [(0, "tt_to_tbx")], [HALVES] * SLOTS + [LINES])], IGNORE_MARKS)
-    fill("tt_hide_queues", [rule([], [QUEUE], [(0, "tt_to_nul")], [QUEUE])], IGNORE_BASES, SEE_QUEUE)
+    fill("bk_hide_boards", [rule([], [LINES], [(0, "bk_to_tbx")], [HALVES] * SLOTS + [LINES])], IGNORE_MARKS)
+    fill("bk_hide_queues", [rule([], [QUEUE], [(0, "bk_to_nul")], [QUEUE])], IGNORE_BASES, SEE_QUEUE)
 
 
 # ---------------------------------------------------------------- drawing

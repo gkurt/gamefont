@@ -12,10 +12,10 @@ import uharfbuzz as hb
 
 import dino
 import sokoban
-import tetris
-import tetris_font
-import wordle
-import wordle_font
+import blocks
+import blocks_font
+import guess
+import guess_font
 from game import FOOD, KEYS, MAX_SCORE, OPPOSITE, START_CELLS, START_LEN, TICK, WORDS, step
 
 FONT = hb.Font(hb.Face(hb.Blob.from_file_path(str(Path(__file__).parent / "dist/GameFont.ttf"))))
@@ -232,10 +232,10 @@ def play_sokoban(seed):
     return stats
 
 
-def tetris_seen(text):
+def blocks_seen(text):
     """(rows, lines, next type, over, kind, height) as drawn; no piece once it is over."""
     names, adv, down = shape_placed(text)
-    rows, kind, height, lines, over, coming = [0] * tetris.H, None, None, None, None, None
+    rows, kind, height, lines, over, coming = [0] * blocks.H, None, None, None, None, None
     slot = 0
     for i, (g, a, (x, y)) in enumerate(zip(names, adv, down)):
         assert x == 0
@@ -246,35 +246,35 @@ def tetris_seen(text):
             lines, over = int(part[1]), part[0] == "to"
         elif part[0] == "ts":
             row, side = divmod(slot, 2)
-            assert int(part[1]) == side and y == -row * tetris_font.CELL, (g, slot, y)
-            rows[row] |= int(part[2]) << side * tetris.HALF
+            assert int(part[1]) == side and y == -row * blocks_font.CELL, (g, slot, y)
+            rows[row] |= int(part[2]) << side * blocks.HALF
             slot += 1
         elif part[0] == "tn":
             assert coming is None
             coming = part[1]
         elif part[0] == "tp":
             assert kind is None
-            kind, height = tetris.KINDS[int(part[1])], int(names[i + 1][3:]) - 1
-            assert y == -height * tetris_font.CELL
+            kind, height = blocks.KINDS[int(part[1])], int(names[i + 1][3:]) - 1
+            assert y == -height * blocks_font.CELL
         else:
             assert y == 0 and not g.startswith("u"), g
-    assert slot == 2 * tetris.H
+    assert slot == 2 * blocks.H
     return rows, lines, coming, over, kind, height
 
 
-def tetris_plan(game, rng):
+def blocks_plan(game, rng):
     """Rotations and sideways moves to a sensible landing place, found by trying them all."""
     def score(rows):
         cleared = [row for row in rows if row != 1023]
-        rows = [0] * (tetris.H - len(cleared)) + cleared
-        tops = [next((tetris.H - r for r in range(tetris.H) if rows[r] >> c & 1), 0) for c in range(tetris.W)]
+        rows = [0] * (blocks.H - len(cleared)) + cleared
+        tops = [next((blocks.H - r for r in range(blocks.H) if rows[r] >> c & 1), 0) for c in range(blocks.W)]
         filled = sum(bin(row).count("1") for row in rows)
         return (sum(tops) * 0.5 + (sum(tops) - filled) * 4 + max(tops) * 0.3
                 + sum(abs(a - b) for a, b in zip(tops, tops[1:])) * 0.4 + rng.random() * 0.01)
 
     best = None
     kind = game.kind
-    for turns in range(len(tetris.SHAPES[kind[0]])):
+    for turns in range(len(blocks.SHAPES[kind[0]])):
         for d in "LR":
             at, steps = kind, 0
             while game.free(at, game.y):
@@ -282,35 +282,35 @@ def tetris_plan(game, rng):
                 while game.free(at, y + 1):
                     y += 1
                 rows = list(game.rows)
-                for r, c in tetris.cells(at, y):
+                for r, c in blocks.cells(at, y):
                     rows[r] |= 1 << c
                 option = score(rows), "W" * turns + d * steps
                 best = min(best or option, option)
-                if tetris.turned(at, d) == at:
+                if blocks.turned(at, d) == at:
                     break
-                at, steps = tetris.turned(at, d), steps + 1
-        kind = tetris.turned(kind, "W")
+                at, steps = blocks.turned(at, d), steps + 1
+        kind = blocks.turned(kind, "W")
     return best[1] if best else ""
 
 
-def play_tetris(seed):
+def play_blocks(seed):
     rng = random.Random(seed)
     stats = {"moves": 0, "frames": 0, "pieces": 0, "best": 0, "multi": 0, "over": 0}
-    game, text = tetris.Tetris(), rng.choice(tetris.WORDS)
+    game, text = blocks.Blocks(), rng.choice(blocks.WORDS)
     skill = rng.choice([0, 0.9, 1, 1])
     plan, after = "", 0
     for _ in range(500):
         if game.over and after > 8:
-            text, game, after, plan = text + rng.choice("rR"), tetris.Tetris(), 0, ""
+            text, game, after, plan = text + rng.choice("rR"), blocks.Blocks(), 0, ""
         if not plan:                        # after a drop, or when the plan has been carried out
-            plan = (tetris_plan(game, rng) if rng.random() < skill and not game.over
+            plan = (blocks_plan(game, rng) if rng.random() < skill and not game.over
                     else "".join(rng.choices("LRWS", k=rng.randint(0, 6))))
             if rng.random() < 0.3:          # gravity interferes
                 at = rng.randint(0, len(plan))
                 plan = plan[:at] + "S" * rng.randint(1, 3) + plan[at:]
             plan += "X" if rng.random() < 0.8 else "S" * 20
         action, plan = plan[0], plan[1:]
-        text += rng.choice(tetris.KEYS[action])
+        text += rng.choice(blocks.KEYS[action])
         queue, lines, was_over = game.queue, game.lines, game.over
         game.move(action)
         if game.queue != queue:
@@ -324,15 +324,15 @@ def play_tetris(seed):
         if worth_checking(text, game.lines != lines or game.over != was_over):
             want = (game.rows, game.lines, game.queue[1], game.over,
                     None if game.over else game.kind, None if game.over else game.y)
-            assert tetris_seen(text) == want, (text, tetris_seen(text), want)
+            assert blocks_seen(text) == want, (text, blocks_seen(text), want)
             stats["frames"] += 1
     return stats
 
 
-def wordle_seen(text):
+def guess_seen(text):
     """(line of text, tiles, keys) as drawn, checking where the tiles are"""
     names, adv, offsets = shape_placed(text)
-    tiles, keys, label, size = [], {}, None, wordle_font.TILE
+    tiles, keys, label, size = [], {}, None, guess_font.TILE
     assert adv == [0] * (len(adv) - 1) + [3900] and names[-1] == "WIDTH"
     for g, at in zip(names, offsets):
         part = g.split(".")
@@ -354,10 +354,10 @@ def wordle_seen(text):
     return label, tiles, {ch: state for ch, state in keys.items() if state != "u"}
 
 
-def play_wordle(seed):
+def play_guess(seed):
     rng = random.Random(seed)
     stats = {"moves": 0, "frames": 0, "won": 0, "lost": 0}
-    game, text = wordle.Wordle(), rng.choice(wordle.WORDS)
+    game, text = guess.Guess(), rng.choice(guess.WORDS)
 
     def type_in(keys):
         nonlocal text
@@ -371,15 +371,15 @@ def play_wordle(seed):
                 stats[game.result] += 1
             label = {"won": "wl.won", "lost": f"wl.{game.number:02}", None: f"wn.{game.number:02}"}[game.result]
             want = (label, game.tiles(), game.keys())
-            assert wordle_seen(text) == want, (text, wordle_seen(text), want)
+            assert guess_seen(text) == want, (text, guess_seen(text), want)
 
     for number in (seed % 100, rng.randrange(100), rng.randrange(1000)):
         type_in(str(number))
-        answer = wordle.ANSWERS[game.number]
+        answer = guess.ANSWERS[game.number]
         for _ in range(rng.randint(1, 7)):
             type_in(rng.choice([
-                rng.choice(wordle.ANSWERS), "".join(rng.choices(answer, k=5)), "".join(rng.sample(answer, 5)),
-                "".join(rng.choices(answer + "aeiou", k=5)), rng.choice(["snake", answer])]))
+                rng.choice(guess.ANSWERS), "".join(rng.choices(answer, k=5)), "".join(rng.sample(answer, 5)),
+                "".join(rng.choices(answer + "aeiou", k=5)), rng.choice(["snake", "guess", answer])]))
         type_in("".join(rng.choices(answer, k=rng.randint(0, 4))))
     return stats
 
@@ -476,9 +476,9 @@ def typed(text):
 
 
 def test_typing():
-    moves = {"snake": "dww..aassd.r.d", "sokoban": "ssdd2wasdnar", "tetris": "aaw.x.ddxxs.r.x",
-             "wordle": "18craneslate7aboutzz", "dino": "...w......s..........r..w"}
-    for words in (WORDS, sokoban.WORDS, tetris.WORDS, wordle.WORDS, dino.WORDS):
+    moves = {"snake": "dww..aassd.r.d", "sokoban": "ssdd2wasdnar", "blocks": "aaw.x.ddxxs.r.x",
+             "guess": "18craneslate7aboutzz", "dino": "...w......s..........r..w"}
+    for words in (WORDS, sokoban.WORDS, blocks.WORDS, guess.WORDS, dino.WORDS):
         for word in words:
             keys = moves[word.lower().replace("saur", "")]
             for text in (word + keys, "hi " + word + keys + " bye", word[:3] + word + keys, word + " " + word):
@@ -494,14 +494,16 @@ def test_plain_text():
     assert names[-4:] == ["u0020", "u0077", "u0061", "u0073"]
     names, _ = shape("snake sokoban2w ok")      # both games on one line
     assert "s.00.R" in names and "board.1" in names and names[-2:] == ["u006F", "u006B"]
-    names, _ = shape("wordle5crane dino..w wordlesnake")
+    names, _ = shape("guess5crane dino..w guesssnake")
     assert sum(g == "WIDTH" for g in names) == 3 and "B" not in names
     assert "wk.c.u" in names[-30:], "keys must not show letters from the game before"
+    names, _ = shape("guess7guessblocks")
+    assert "wn.07" in names and sum(g.startswith("wt.") for g in names) == 11
     names, _ = shape("snakedd snakew")          # two games on one line
     assert sum(n.startswith("s.") for n in names) == 2
 
 
-GAMES = {"snake": play, "sokoban": play_sokoban, "tetris": play_tetris, "wordle": play_wordle, "dino": play_dino}
+GAMES = {"snake": play, "sokoban": play_sokoban, "blocks": play_blocks, "guess": play_guess, "dino": play_dino}
 
 
 def run(job):
@@ -524,11 +526,11 @@ if __name__ == "__main__":
         print(f"{name}: {games} games ok", totals[name])
     if games >= 100 and chosen == list(GAMES):        # did the games reach the interesting parts?
         assert totals["snake"]["best"] == MAX_SCORE and totals["snake"]["bites"] and totals["snake"]["walls"]
-        assert totals["tetris"]["over"] and totals["tetris"]["multi"]
-        assert totals["wordle"]["won"] and totals["wordle"]["lost"]
+        assert totals["blocks"]["over"] and totals["blocks"]["multi"]
+        assert totals["guess"]["won"] and totals["guess"]["lost"]
         assert totals["dino"]["over"] and totals["dino"]["best"] > 9
     for text in ("snake" + "dsaw" * 500, "sokoban7" + "dsaw" * 125,
-                 "tetris" + ("aaa.x" "ddd.x" ".x" "aw.x" "dw.x" "r") * 40,
+                 "blocks" + ("aaa.x" "ddd.x" ".x" "aw.x" "dw.x" "r") * 40,
                  "dino" + "." * 15 + ("w" + "." * 11 + "r" + "." * 17) * 66):
         t = time.perf_counter()
         shape(text)
