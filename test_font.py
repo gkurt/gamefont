@@ -469,7 +469,7 @@ def play_menu(seed):
     ticks = rng.choice([0, 0.5, 0.95])
     while True:
         names, adv = shape(text)
-        want = {"title": menu_font.title, "menu": menu_font.menu}[screen[0]](screen[1])
+        want = menu_font.NAME[screen[0]](screen[1])
         assert names == [menu_font.HIDDEN] * (len(names) - 1) + [want] and sum(adv) == 3900, (text, names)
         key = "." if rng.random() < ticks else rng.choice("wasdxWASDX.\u2190\u2191\u2192\u2193" + "xz " * (stats["moves"] > 60))
         text, screen = text + key, menu_font.after(screen, key)
@@ -506,7 +506,7 @@ def typed(text):
 
 def test_typing():
     moves = {"snake": "dww..aassd.r.d", "sokoban": "ssdd2wasdnar", "blocks": "aaw.x.ddxxs.r.x",
-             "guess": "18craneslate7aboutzz", "dino": "...w......s..........r..w", "gamefont": "...xs.wsxdd..wrd"}
+             "guess": "18craneslate7aboutzz", "dino": "...w......s..........r..w", "gamefont": "...xs.wxaxdxdd..wrd"}
     for words in (WORDS, sokoban.WORDS, blocks.WORDS, guess.WORDS, dino.WORDS, menu_font.WORDS):
         for word in words:
             keys = moves[word.lower().replace("saur", "")]

@@ -1,7 +1,7 @@
 """The title screen and menu: type "gamefont", then x to start and pick a game.
 
 One token is one screen: mt.<n> is a frame of the title, mm.<n> the menu with row n
-selected. Each key turns into the screen after it. Picking a game turns the key into the
+selected, ms.<n> the start screen of game n, with its keys. Each key turns into the screen after it. Starting a game turns the key into the
 letters of that game's name, and the game's own rules take it from there, so this has to
 run before them.
 """
@@ -17,23 +17,32 @@ DROP, LOOP = 6, 16            # ticks: the logo comes down, then a snake keeps c
 def u(ch): return f"u{ord(ch):04X}"
 def title(n): return f"mt.{n:02}"
 def menu(n): return f"mm.{n}"
+def start(n): return f"ms.{n}"
 
 
 HIDDEN = "mx"                 # a screen that has been left
 TITLES = [title(n) for n in range(DROP + LOOP)]
 MENUS = [menu(n) for n in range(len(PICKS))]
-SCREENS = TITLES + MENUS
+STARTS = [start(n) for n in range(len(PICKS))]
+SCREENS = TITLES + MENUS + STARTS
+NAME = {"title": title, "menu": menu, "start": start}
 
 
 def after(screen, key):
-    """The screen after a key: ("title" or "menu", n), ("pick", n), or None if the menu ends."""
+    """The screen after a key: (a kind in NAME, n), ("pick", n) to play, or None if the menu ends."""
     kind, n = screen
     if kind == "title":
         if key == TICK:
             return "title", n + 1 if n + 1 < DROP + LOOP else DROP
         return ("menu", 0) if key in UP + DOWN + IDLE + SELECT else None
+    if kind == "start":
+        if key in SELECT:
+            return "pick", n
+        if key in KEYS["L"]:
+            return "menu", n
+        return ("start", n) if key in UP + DOWN + IDLE + TICK else None
     if key in SELECT:
-        return "pick", n
+        return "start", n
     if key in UP + DOWN:
         return "menu", (n + (1 if key in DOWN else -1)) % len(PICKS)
     return ("menu", n) if key in IDLE + TICK else None
@@ -42,12 +51,12 @@ def after(screen, key):
 def features(out, lookup):
     keys = UP + DOWN + IDLE + SELECT + TICK
     rules = []
-    for kind, names in (("title", TITLES), ("menu", MENUS)):
+    for kind, names in (("title", TITLES), ("menu", MENUS), ("start", STARTS)):
         for n, name in enumerate(names):
             subs = []
             for key in keys:
                 to, m = after((kind, n), key)
-                new = {"title": title, "menu": menu}[to](m) if to != "pick" else \
+                new = NAME[to](m) if to != "pick" else \
                     " ".join([HIDDEN, *map(u, PICKS[m])])
                 subs.append(f"sub {u(key)} by {new};")
             lookup(f"from_{name.replace('.', '_')}", subs, run=False)
@@ -68,6 +77,14 @@ ICONS = {
     "blocks": (BLUE, ["..###..", "..###..", "..###..", "#######", "#######", "#######", "......."]),
     "guess": (GOLD, ["#######", "##...##", "####.##", "###..##", "#######", "###.###", "#######"]),
     "dino": (DARK, ["...####", "...#.##", "...####", "#..##..", "######.", ".####..", "..#.#.."]),
+}
+
+HELP = {                      # up to four characters for the keys, seven for what they do
+    "snake": [("WASD", "TURN"), ("R", "RESTART")],
+    "sokoban": [("WASD", "MOVE"), ("N", "NEXT"), ("1-8", "LEVEL"), ("R", "RESTART")],
+    "blocks": [("A D", "MOVE"), ("W", "TURN"), ("S", "DOWN"), ("X", "DROP"), ("R", "RESTART")],
+    "guess": [("A-Z", "GUESS"), ("0-99", "PUZZLE")],
+    "dino": [("W", "JUMP"), ("S", "DUCK"), ("R", "RESTART")],
 }
 
 
@@ -116,7 +133,7 @@ def draw(add, shape, text_rects):
         add(name, layers)
 
     for n, name in enumerate(MENUS):
-        holes, solid, icons = [(X0, Y0, x2, y2)], frame + label("X TO PLAY"), []
+        holes, solid, icons = [(X0, Y0, x2, y2)], frame + label("X TO SELECT"), []
         for i, game in enumerate(PICKS):
             y = y2 - 150 - (i + 1) * 540
             words = text_rects(game.upper(), 50, X0 + 900, y + 95)
@@ -128,3 +145,14 @@ def draw(add, shape, text_rects):
             color, rows = ICONS[game]
             icons.append((color, shape(art(rows, X0 + 190, y + 95, 50))))
         add(name, [(None, shape(solid, holes)), *icons])
+
+    for name, game in zip(STARTS, PICKS):
+        color, rows = ICONS[game]
+        heading = text_rects(game.upper(), 60, X0 + 810, y2 - 640)
+        solid, holes = frame + heading + label("X TO PLAY"), [(X0, Y0, x2, y2)]
+        for i, (keys, action) in enumerate(HELP[game]):
+            y = y2 - 1160 - i * 410
+            solid.append((X0 + 190, y - 50, X0 + 250 + len(keys) * 240, y + 330))
+            holes += text_rects(keys, 40, X0 + 240, y)
+            solid += text_rects(action, 40, X0 + 1500, y)
+        add(name, [(None, shape(solid, holes)), (color, shape(art(rows, X0 + 190, y2 - 645, 60)))])

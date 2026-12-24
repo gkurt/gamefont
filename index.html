@@ -2,46 +2,35 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#9bbc0f">
 <title>GameFont</title>
 <meta name="description" content="A font with five games in it: snake, sokoban, falling blocks, word guessing and a dinosaur runner. Play by typing.">
 <style>
   @font-face { font-family: "GameFont"; src: url("dist/GameFont.woff2") format("woff2"); }
-  :root { color-scheme: light dark; --bg: #f3f5ee; --fg: #1b261f; --dim: #5d6b61; --line: #c9d1c4; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0e1511; --fg: #dfe9e0; --dim: #8b9a8f; --line: #2b3a31; }
+  /* The four Game Boy greens. The font's own colours are listed in PALETTE in build.py. */
+  :root { color-scheme: light; --lightest: #9bbc0f; --light: #8bac0f; --dark: #306230; --darkest: #0f380f; }
+  @font-palette-values --greens {
+    font-family: "GameFont";
+    override-colors: 0 #306230, 1 #0f380f, 2 #0f380f, 3 #0f380f, 4 #306230, 5 #0f380f,
+                     6 #306230, 7 #306230, 8 #306230, 9 #306230, 10 #306230, 11 #0f380f;
   }
-  body { margin: 0 auto; padding: 32px 20px; max-width: 860px; background: var(--bg); color: var(--fg);
-         font: 16px/1.5 system-ui, sans-serif; }
-  h1 { font-size: 24px; margin: 0 0 4px; }
-  p { margin: 0 0 20px; color: var(--dim); }
-  kbd { font: 13px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--fg); }
-  textarea { box-sizing: border-box; width: 100%; background: transparent; color: inherit;
-             border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
-  textarea:focus { outline: 2px solid #4aa956; outline-offset: 1px; }
-  #game { font-family: "GameFont"; font-size: clamp(60px, 11vw, 96px); line-height: normal; height: 5em; resize: vertical; }
-  button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line);
-           border-radius: 6px; padding: 4px 14px; cursor: pointer; }
-  button:hover, button:focus-visible { border-color: #4aa956; }
-  #start { margin-bottom: 12px; }
-  #links { margin-top: 20px; }
+  body { box-sizing: border-box; min-height: 100vh; min-height: 100svh; margin: 0 auto; padding: 20px; max-width: 700px;
+         display: flex; flex-direction: column; justify-content: center; gap: 16px;
+         background: var(--lightest); color: var(--darkest); font: 14px/1.5 ui-monospace, monospace; }
+  textarea { box-sizing: border-box; display: block; width: 100%; margin: 0; resize: none; background: transparent;
+             color: inherit; border: 1px solid var(--dark); border-radius: 8px; padding: 12px; }
+  textarea:focus { outline: 2px solid var(--darkest); outline-offset: 1px; }
+  ::selection { background: var(--light); color: var(--darkest); }
+  #game { font-family: "GameFont"; font-palette: --greens; font-size: clamp(60px, 12vw, 80px);
+          line-height: normal; height: 5em; }
+  #raw { font: 17px/1.5 ui-monospace, monospace; height: 6em; }
+  #raw::placeholder { color: var(--dark); opacity: 1; }
+  nav { display: flex; justify-content: center; gap: 24px; }
   a { color: inherit; }
-  #hint { margin-bottom: 12px; min-height: 1.5em; }
-  #start label { display: inline; margin: 0 0 0 12px; }
-  #start label[hidden] { display: none; }
-  label { display: block; margin: 20px 0 6px; color: var(--dim); }
-  #raw { font: 14px/1.5 ui-monospace, monospace; height: 6em; }
 </style>
-<h1>GameFont</h1>
-<p>A font with games in it. Type gamefont for the menu, or a game's name to play. Backspace undoes a move.
-  To switch games, clear the box or press Enter first.</p>
-<div id="start"><button type="button">gamefont</button> <button type="button">snake</button> <button type="button">sokoban</button>
-  <button type="button">blocks</button> <button type="button">guess</button> <button type="button">dino</button>
-  <label id="realtime" hidden><input type="checkbox" id="clock" checked> Realtime</label></div>
-<p id="hint"></p>
-<textarea id="game" aria-label="Game" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus></textarea>
-<label for="raw">The same text in an ordinary font</label>
-<textarea id="raw" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-<p id="links"><a href="dist/GameFont.ttf" download>Download the font</a> · <a href="https://github.com/gkurt/gamefont">Source on GitHub</a></p>
+<textarea id="game" aria-label="Game. Type gamefont for the menu." spellcheck="false" autocomplete="off" autocapitalize="off" autofocus></textarea>
+<textarea id="raw" aria-label="The same text in an ordinary font" placeholder="gamefont" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+<nav><a href="dist/GameFont.ttf" download>Font</a> <a href="https://github.com/gkurt/gamefont">Source</a></nav>
 <script>
   // The games are entirely in the font. This only edits text: it mirrors it into the
   // second box, lets some other keys type letters, and types "." as a clock.
@@ -51,31 +40,27 @@
   // keys: extra keys and what they type. ms: how often "." is typed, given the moves so far.
   // keyResets: a key press starts the wait again, so there are never two steps at once.
   const GAMES = {
-    snake: { hint: "WASD or arrows to turn, R to restart. Starts on your first move.",
-      keys: wasd, ms: () => 160, keyResets: true },
-    sokoban: { hint: "Push every box onto a marked cell. WASD or arrows to move, R to restart, N for the next level, 1–8 to pick one.",
-      keys: wasd },
-    blocks: { hint: "Fill rows to clear them. A and D or arrows to move, W or up to rotate, S to move down, X or Space to drop, R to restart. Starts on your first move.",
-      keys: { ...wasd, " ": "x" }, ms: () => 500 },
-    guess: { hint: "Find the five-letter word by typing guesses. Green is the right place, yellow is elsewhere in the word. Type a number from 0 to 99 for another puzzle.",
-      keys: {} },
-    dino: { hint: "W, up or Space to jump, S or down to duck, R to restart. Starts on your first jump and slowly speeds up.",
-      keys: { ArrowUp: "w", ArrowDown: "s", " ": "w" }, ms: (moves) => Math.max(65, 110 - moves / 15),
+    snake: { keys: wasd, ms: () => 160, keyResets: true },
+    sokoban: { keys: wasd },
+    blocks: { keys: { ...wasd, " ": "x" }, ms: () => 500 },
+    guess: { keys: {} },
+    dino: { keys: { ArrowUp: "w", ArrowDown: "s", " ": "w" }, ms: (moves) => Math.max(65, 110 - moves / 15),
       keyResets: true, noRepeat: true },
-    gamefont: { hint: "X, Enter or Space to start and to pick a game. W and S or up and down to choose.",
-      keys: { ...wasd, Enter: "x", " ": "x" }, ms: () => 160, keyResets: true },
+    gamefont: { keys: { ...wasd, Enter: "x", " ": "x" }, ms: () => 160, keyResets: true },
   };
   // The menu lives in the font too. To know which game was picked, the page follows along.
   const PICKS = ["snake", "sokoban", "blocks", "guess", "dino"];
   const inMenu = (text) => {
     const start = "gamefont".length;
-    let row = -1;                               // -1: the title screen
+    let row = -1, chosen = false;               // row -1: the title screen
     for (let i = start; i < text.length; i++) {
       const key = wasd["Arrow" + { "\u2191": "Up", "\u2190": "Left", "\u2193": "Down", "\u2192": "Right" }[text[i]]]
         ?? text[i].toLowerCase();
       if (!"wasdx.".includes(key)) return null; // normal text
       if (row < 0) { if (key !== ".") row = 0; }
-      else if (key === "x") return { name: PICKS[row], typed: text.slice(i + 1) };
+      else if (chosen && key === "x") return { name: PICKS[row], typed: text.slice(i + 1) };
+      else if (chosen) chosen = key !== "a";    // the game's start screen
+      else if (key === "x") chosen = true;
       else if (key === "w" || key === "s") row = (row + (key === "s" ? 1 : 4)) % 5;
     }
     // The title moves by itself for a while, but does not fill the box with dots forever.
@@ -105,7 +90,7 @@
   const tick = () => {
     timer = 0;
     const end = game.value.length, now = current();
-    if (!now?.ms || !el("clock").checked || document.activeElement !== game || game.selectionStart !== end
+    if (!now?.ms || document.activeElement !== game || game.selectionStart !== end
         || !MOVES.test(now.typed) || !(now.idle ?? /[^.]/.test(now.typed.split(/r/i).pop())) || isOver(now.text)) return;
     game.setRangeText(".", end, end, "end");
     changed(game, raw);
@@ -120,12 +105,19 @@
   const changed = (from, to) => {
     to.value = from.value;
     to.scrollTop = to.scrollHeight;
-    const now = current();
-    el("realtime").hidden = !now?.ms;
-    el("hint").textContent = now?.hint ?? "Type gamefont, snake, sokoban, blocks, guess or dino, or press a button.";
     wind();
   };
-  game.addEventListener("input", () => changed(game, raw));
+  // Guess starts at puzzle 0, so when the menu opens it, type a random number.
+  const deal = () => {
+    const now = current();
+    if (now?.name !== "guess" || now.typed) return;
+    game.setRangeText(Math.floor(Math.random() * 100), game.selectionStart, game.selectionEnd, "end");
+    changed(game, raw);
+  };
+  game.addEventListener("input", (e) => {
+    changed(game, raw);
+    if (/^x$/i.test(e.data)) deal();
+  });
   raw.addEventListener("input", () => changed(raw, game));
   game.addEventListener("focus", wind);
   game.addEventListener("keydown", (e) => {
@@ -133,23 +125,32 @@
     const now = current();
     if (!now || !MOVES.test(now.typed)) return;
     // A held key would make the runner run faster.
-    if (now.noRepeat && e.repeat && el("clock").checked && e.key !== "Backspace") return e.preventDefault();
+    if (now.noRepeat && e.repeat && e.key !== "Backspace") return e.preventDefault();
     const key = now.keys[e.key];
     if (!key) return;
     e.preventDefault();
     game.setRangeText(key, game.selectionStart, game.selectionEnd, "end");
     changed(game, raw);
+    if (key === "x") deal();
   });
-  el("clock").addEventListener("change", () => game.focus());
-  el("start").addEventListener("click", (e) => {
-    if (e.target.tagName !== "BUTTON") return;
-    const name = e.target.textContent;
-    game.value = name === "guess" ? name + Math.floor(Math.random() * 100) : name;
+  // Types the font's name, which opens the menu, unless someone types first.
+  let typing = true;
+  const stop = () => {
+    if (typing) game.value = "";
+    typing = false;
+  };
+  const intro = (n) => {
+    if (!typing) return;
+    game.value = "gamefont".slice(0, n);
+    game.setSelectionRange(n, n);
     changed(game, raw);
-    game.focus();
-    game.setSelectionRange(game.value.length, game.value.length);
-  });
-  changed(game, raw);
-  game.setSelectionRange(game.value.length, game.value.length);
+    if (n < 8) setTimeout(intro, 130, n + 1);
+    else typing = false;
+  };
+  game.addEventListener("beforeinput", stop);
+  raw.addEventListener("beforeinput", stop);
+  game.value = "";                              // browsers may restore old text on reload
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) intro(8);
+  else document.fonts.load('60px "GameFont"').finally(() => setTimeout(intro, 700, 1));
 </script>
 </html>

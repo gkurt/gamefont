@@ -192,13 +192,16 @@ def draw(add, shape, text_rects):
     for i, ch in enumerate(AZ):
         letter = text_rects(ch.upper(), 50, LEFT + TILE // 2 - 125, top + TILE // 2 - 175)
         add(tile(ch, "p"), [(None, shape(letter))])
-        for state, color in (("g", "g"), ("y", "y"), ("0", "a")):
+        add(tile(ch, "0"), [(COLORS["a"], shape(letter))])
+        for state, color in (("g", "g"), ("y", "y")):
             add(tile(ch, state), [(COLORS[color], shape([square(LEFT, top, TILE, INNER)], letter))])
         x, y = 2830 + i % 4 * 240, BOTTOM + 2570 - i // 4 * 330
         letter = text_rects(ch.upper(), 28, x + 50, y + 62)
         add(keycap(ch), [(None, shape(letter))])
-        for state, color in COLORS.items():
-            add(keycap(ch, state), [(color, shape([(x + 5, y, x + 235, y + 320)], letter))])
+        # Shapes tell the states apart too, so that a palette with few colours still works.
+        add(keycap(ch, "a"), [(COLORS["a"], shape([(x + 95, y + 135, x + 145, y + 185)]))])
+        for state in "gy":
+            add(keycap(ch, state), [(COLORS[state], shape([(x + 5, y, x + 235, y + 320)], letter))])
     for n, answer in enumerate(ANSWERS):
         add(number(n), [(None, shape(text_rects(f"GUESS {n}", 50, LEFT)))])
         add(lost(n), [(None, shape(text_rects(f"IT WAS {answer.upper()}", 48, LEFT)))])
