@@ -1,6 +1,6 @@
 """Builds a font that plays games using nothing but layout rules.
 
-This file has snake, the letters and the assembly; the other games are
+This file has snake, the letters and the assembly; the other games and the menu are
 in their own *_font.py files.
 
 While a game of snake is running, every move is a pair of zero-width tokens:
@@ -25,6 +25,7 @@ import dino_font
 import sokoban_font
 import blocks_font
 import guess_font
+import menu_font
 from chains import Contexts, chain_subtable, fill_lookup
 from game import (DELTA, FOOD, H, KEYS, MAX_SCORE, OPPOSITE, RESTART, START_CELLS,
                   START_LEN, STATES, TICK, W, WORDS, step)
@@ -33,7 +34,7 @@ from pixels import COLUMNS, text_rects
 OUT = Path(__file__).parent / "dist"
 FAMILY = "GameFont"
 CELLS, DIRS = range(W * H), "UDLR"
-NAMES = WORDS + sokoban_font.WORDS + blocks_font.WORDS + guess_font.WORDS + dino_font.WORDS
+NAMES = WORDS + sokoban_font.WORDS + blocks_font.WORDS + guess_font.WORDS + dino_font.WORDS + menu_font.WORDS
 MAX_LEN = START_LEN + MAX_SCORE
 BITE_DISTANCES = range(4, MAX_LEN, 2)   # a grid walk only returns after an even count
 
@@ -89,7 +90,10 @@ def features():
     starts = sorted({w[:n] for w in NAMES for n in range(2, len(w))}, key=len, reverse=True)
     lookup("hold_names", [f"ignore sub {u(w[0])}' {' '.join(map(u, w[1:]))};" for w in starts])
 
-    # Before anything else, so that the guess game can use other games' names as guesses.
+    # Picking a game in the menu types its name, so this comes before every game.
+    menu_font.features(out, lookup)
+
+    # Before the other games, so that the guess game can use other games' names as guesses.
     guess_font.features(out, lookup)
 
     # 1. The word "snake" starts a game.
@@ -333,9 +337,10 @@ def draw():
             advances[name] = OVER_ADVANCE if is_over else BOARD_ADVANCE
 
     # The other games.
-    for n in sokoban_font.blanks() + [g for part in PARTS for g in part.blanks()] + ["WIDTH", "WIDER"]:
+    for n in sokoban_font.blanks() + [g for part in PARTS for g in part.blanks()] + ["WIDTH", "WIDER", menu_font.HIDDEN]:
         glyphs[n] = shape([])
     advances["WIDTH"], advances["WIDER"] = BOARD_ADVANCE, OVER_ADVANCE
+    advances.update(dict.fromkeys(menu_font.SCREENS, BOARD_ADVANCE))
 
     def add_layers(name, layers):
         parts = []
@@ -347,7 +352,7 @@ def draw():
             colors[name] = parts
 
     sokoban_font.draw(add_layers, shape, text_rects)
-    for part in PARTS:
+    for part in PARTS + [menu_font]:
         part.draw(add_layers, shape, text_rects)
     return glyphs, colors, advances
 
@@ -363,8 +368,8 @@ def build():
     fb.setupHorizontalMetrics({g: (advances.get(g, 0), getattr(glyf[g], "xMin", 0)) for g in order})
     fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
     fb.setupNameTable({"familyName": FAMILY, "styleName": "Regular",
-                       "uniqueFontIdentifier": "GameFont-Regular-1.5", "fullName": FAMILY,
-                       "psName": "GameFont-Regular", "version": "Version 1.500"})
+                       "uniqueFontIdentifier": "GameFont-Regular-1.6", "fullName": FAMILY,
+                       "psName": "GameFont-Regular", "version": "Version 1.600"})
     fb.setupOS2(version=4, sTypoAscender=ASCENT, sTypoDescender=DESCENT, sTypoLineGap=0,
                 usWinAscent=ASCENT, usWinDescent=-DESCENT, sxHeight=500, sCapHeight=700,
                 fsSelection=0x40 | 0x80)

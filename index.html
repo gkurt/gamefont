@@ -32,9 +32,9 @@
   #raw { font: 14px/1.5 ui-monospace, monospace; height: 6em; }
 </style>
 <h1>GameFont</h1>
-<p>A font with games in it. Type a game's name to play. Backspace undoes a move.
+<p>A font with games in it. Type gamefont for the menu, or a game's name to play. Backspace undoes a move.
   To switch games, clear the box or press Enter first.</p>
-<div id="start"><button type="button">snake</button> <button type="button">sokoban</button>
+<div id="start"><button type="button">gamefont</button> <button type="button">snake</button> <button type="button">sokoban</button>
   <button type="button">blocks</button> <button type="button">guess</button> <button type="button">dino</button>
   <label id="realtime" hidden><input type="checkbox" id="clock" checked> Realtime</label></div>
 <p id="hint"></p>
@@ -62,10 +62,32 @@
     dino: { hint: "W, up or Space to jump, S or down to duck, R to restart. Starts on your first jump and slowly speeds up.",
       keys: { ArrowUp: "w", ArrowDown: "s", " ": "w" }, ms: (moves) => Math.max(65, 110 - moves / 15),
       keyResets: true, noRepeat: true },
+    gamefont: { hint: "X, Enter or Space to start and to pick a game. W and S or up and down to choose.",
+      keys: { ...wasd, Enter: "x", " ": "x" }, ms: () => 160, keyResets: true },
+  };
+  // The menu lives in the font too. To know which game was picked, the page follows along.
+  const PICKS = ["snake", "sokoban", "blocks", "guess", "dino"];
+  const inMenu = (text) => {
+    const start = "gamefont".length;
+    let row = -1;                               // -1: the title screen
+    for (let i = start; i < text.length; i++) {
+      const key = wasd["Arrow" + { "\u2191": "Up", "\u2190": "Left", "\u2193": "Down", "\u2192": "Right" }[text[i]]]
+        ?? text[i].toLowerCase();
+      if (!"wasdx.".includes(key)) return null; // normal text
+      if (row < 0) { if (key !== ".") row = 0; }
+      else if (key === "x") return { name: PICKS[row], typed: text.slice(i + 1) };
+      else if (key === "w" || key === "s") row = (row + (key === "s" ? 1 : 4)) % 5;
+    }
+    // The title moves by itself for a while, but does not fill the box with dots forever.
+    return { name: "gamefont", typed: text.slice(start), idle: row < 0 && text.length < start + 70 };
   };
   // The last game in the text: its name and what was typed after it. Every letter after
   // "guess" is a guess, even if it spells another game.
   const current = () => {
+    const menu = game.value.toLowerCase().lastIndexOf("gamefont");
+    const inside = menu >= 0 && inMenu(game.value.slice(menu));
+    if (inside && (inside.name === "guess" ? /^[a-z0-9]*$/i : /^[wasdxrn1-9.\u2190-\u2193]*$/i).test(inside.typed))
+      return { ...GAMES[inside.name], ...inside, text: game.value.slice(menu) };
     const last = [...game.value.matchAll(/guess[a-z0-9]*|snake|sokoban|blocks|dinosaur|dino/gi)].pop();
     if (!last) return null;
     const word = /^(guess|dinosaur)/i.exec(last[0])?.[0] ?? last[0];
@@ -84,7 +106,7 @@
     timer = 0;
     const end = game.value.length, now = current();
     if (!now?.ms || !el("clock").checked || document.activeElement !== game || game.selectionStart !== end
-        || !MOVES.test(now.typed) || !/[^.]/.test(now.typed.split(/r/i).pop()) || isOver(now.text)) return;
+        || !MOVES.test(now.typed) || !(now.idle ?? /[^.]/.test(now.typed.split(/r/i).pop())) || isOver(now.text)) return;
     game.setRangeText(".", end, end, "end");
     changed(game, raw);
   };
@@ -100,7 +122,7 @@
     to.scrollTop = to.scrollHeight;
     const now = current();
     el("realtime").hidden = !now?.ms;
-    el("hint").textContent = now?.hint ?? "Type snake, sokoban, blocks, guess or dino, or press a button.";
+    el("hint").textContent = now?.hint ?? "Type gamefont, snake, sokoban, blocks, guess or dino, or press a button.";
     wind();
   };
   game.addEventListener("input", () => changed(game, raw));

@@ -5,7 +5,8 @@
 An OpenType font with five games in it. They run in the font's layout rules (GSUB, plus
 GPOS to put some pieces in place); there is no code outside the font.
 
-Type a game's name, then keep typing:
+Type `gamefont` for a title screen and a menu: `x` starts, `w` and `s` choose, `x` plays.
+Or type a game's name, then keep typing:
 
 | Game | Keys |
 | --- | --- |
@@ -21,7 +22,7 @@ Anything else ends the game, and normal text follows.
 The text is the save file: the same letters always give the same game. What looks random
 (food, falling pieces, the runner's track) depends on how you have played so far.
 
-A font has no clock, so snake, blocks and dino are realtime only where something types a
+A font has no clock, so snake, blocks, dino and the title screen are realtime only where something types a
 `.` at a steady pace. The demo page does that with a timer. When one of them is over it is
 slightly wider (3950 units instead of 3900), which is how the page knows to stop.
 
@@ -30,6 +31,7 @@ slightly wider (3950 units instead of 3900), which is how the page knows to stop
 - `index.html`: demo page; loads the font from `dist/`
 - `build.py`: generator, with the snake rules in `features()` in the order they run
 - `*_font.py`: the rules and drawing for the other games; `chains.py`: helpers for writing rules
+- `menu_font.py`: the title screen and menu. Picking a game turns the key into its name
 - `game.py` (snake), `sokoban.py`, `blocks.py`, `guess.py`, `dino.py`: the games' settings and plain Python logic
 - `levels.txt`: sokoban levels. Edit by hand (up to 9x7 and 4 boxes; keys only reach level 9), or
   regenerate with `make_levels.py`

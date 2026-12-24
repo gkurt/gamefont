@@ -16,6 +16,7 @@ import blocks
 import blocks_font
 import guess
 import guess_font
+import menu_font
 from game import FOOD, KEYS, MAX_SCORE, OPPOSITE, START_CELLS, START_LEN, TICK, WORDS, step
 
 FONT = hb.Font(hb.Face(hb.Blob.from_file_path(str(Path(__file__).parent / "dist/GameFont.ttf"))))
@@ -460,6 +461,34 @@ def play_dino(seed):
     return stats
 
 
+def play_menu(seed):
+    """Walks through the menu, then checks that the game it picks is the one its name starts."""
+    rng = random.Random(seed)
+    stats = {"moves": 0, "picks": 0, "ended": 0}
+    text, screen = rng.choice(menu_font.WORDS), ("title", 0)
+    ticks = rng.choice([0, 0.5, 0.95])
+    while True:
+        names, adv = shape(text)
+        want = {"title": menu_font.title, "menu": menu_font.menu}[screen[0]](screen[1])
+        assert names == [menu_font.HIDDEN] * (len(names) - 1) + [want] and sum(adv) == 3900, (text, names)
+        key = "." if rng.random() < ticks else rng.choice("wasdxWASDX.\u2190\u2191\u2192\u2193" + "xz " * (stats["moves"] > 60))
+        text, screen = text + key, menu_font.after(screen, key)
+        stats["moves"] += 1
+        if screen is None:
+            assert shape(text)[0] == names + [f"u{ord(key):04X}"], text
+            stats["ended"] = 1
+            return stats
+        if screen[0] == "pick":
+            break
+    stats["picks"] = 1
+    word, keys = menu_font.PICKS[screen[1]], "".join(rng.choices("wasdx.r5", k=rng.randrange(12)))
+    picked, plain = shape_placed(text + keys), shape_placed(word + keys)
+    left = picked[0].index(menu_font.HIDDEN) + picked[0].count(menu_font.HIDDEN)
+    assert left == stats["moves"] + 1 and not any(picked[1][:left])
+    assert [part[left:] for part in picked] == list(plain), text + keys
+    return stats
+
+
 def typed(text):
     """The glyphs a browser ends up with when text is typed a letter at a time: it keeps
     everything before the last place that is safe to split, and shapes the rest again."""
@@ -477,8 +506,8 @@ def typed(text):
 
 def test_typing():
     moves = {"snake": "dww..aassd.r.d", "sokoban": "ssdd2wasdnar", "blocks": "aaw.x.ddxxs.r.x",
-             "guess": "18craneslate7aboutzz", "dino": "...w......s..........r..w"}
-    for words in (WORDS, sokoban.WORDS, blocks.WORDS, guess.WORDS, dino.WORDS):
+             "guess": "18craneslate7aboutzz", "dino": "...w......s..........r..w", "gamefont": "...xs.wsxdd..wrd"}
+    for words in (WORDS, sokoban.WORDS, blocks.WORDS, guess.WORDS, dino.WORDS, menu_font.WORDS):
         for word in words:
             keys = moves[word.lower().replace("saur", "")]
             for text in (word + keys, "hi " + word + keys + " bye", word[:3] + word + keys, word + " " + word):
@@ -503,7 +532,8 @@ def test_plain_text():
     assert sum(n.startswith("s.") for n in names) == 2
 
 
-GAMES = {"snake": play, "sokoban": play_sokoban, "blocks": play_blocks, "guess": play_guess, "dino": play_dino}
+GAMES = {"snake": play, "sokoban": play_sokoban, "blocks": play_blocks, "guess": play_guess, "dino": play_dino,
+         "menu": play_menu}
 
 
 def run(job):
@@ -528,6 +558,7 @@ if __name__ == "__main__":
         assert totals["snake"]["best"] == MAX_SCORE and totals["snake"]["bites"] and totals["snake"]["walls"]
         assert totals["blocks"]["over"] and totals["blocks"]["multi"]
         assert totals["guess"]["won"] and totals["guess"]["lost"]
+        assert totals["menu"]["picks"] and totals["menu"]["ended"]
         assert totals["dino"]["over"] and totals["dino"]["best"] > 9
     for text in ("snake" + "dsaw" * 500, "sokoban7" + "dsaw" * 125,
                  "blocks" + ("aaa.x" "ddd.x" ".x" "aw.x" "dw.x" "r") * 40,
